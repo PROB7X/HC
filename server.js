@@ -1,6 +1,5 @@
-/* Helm7Caht v3.1 — relay-only: сообщения НЕ хранятся на сервере.
-   state.json — только метаданные (ники↔токены, каналы, пары ЛС).
-   Очередка для офлайн-ЛС — только в RAM, при рестарте тает. */
+/* Helm7Caht v3.2 — relay-only.
+   state.json: ники↔токены, username↔токен, каналы, пары ЛС. Сообщений нет. */
 'use strict';
 const http = require('http');
 const fs = require('fs');
@@ -12,12 +11,13 @@ const PORT = Number(process.env.PORT) || 3434;
 const INDEX = path.join(__dirname, 'index.html');
 const STATE_FILE = path.join(__dirname, 'state.json');
 const NICK_RE = /^[A-Za-zА-Яа-яЁё0-9_\-. ]{2,24}$/;
+const UNAME_RE = /^[A-Za-z0-9_]{3,20}$/;
 const MAX = 1500, QCAP = 300;
 
-let state = { users: {}, channels: {}, dms: {} };
+let state = { users: {}, usernames: {}, channels: {}, dms: {} };
 try {
   const s = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'));
-  if (s && typeof s === 'object') state = { users: s.users || {}, channels: s.channels || {}, dms: s.dms || {} };
+  if (s && typeof s === 'object') state = { users: s.users || {}, usernames: s.usernames || {}, channels: s.channels || {}, dms: s.dms || {} };
 } catch (e) {}
 let saveT = null;
 function save(){ clearTimeout(saveT); saveT = setTimeout(saveNow, 400) }
@@ -42,7 +42,7 @@ function usersFor(vt){
   const out = [];
   for (const c of clients.values()) if (c.nick){
     const id = dmIdFor(vt, c.token);
-    out.push({ id: c.id, nick: c.nick, dm: state.dms[id] ? id : null });
+    out.push({ id: c.id, nick: c.nick, username: c.username || '', dm: state.dms[id] ? id : null });
   }
   return out;
 }
@@ -88,7 +88,7 @@ const server = http.createServer((req, res) => {
   if (url === '/healthz'){
     let q = 0; for (const arr of queue.values()) q += arr.length;
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ ok: true, v: '3.1', online: tokenWs.size, channels: Object.keys(state.channels).length, dms: Object.keys(state.dms).length, queued: q, uptime: Math.round(process.uptime()) }));
+    res.end(JSON.stringify({ ok: true, v: '3.2', online: tokenWs.size, channels: Object.keys(state.channels).length, dms: Object.keys(state.dms).length, queued: q, uptime: Math.round(process.uptime()) }));
     return;
   }
   if (url === '/favicon.ico'){ res.writeHead(204); res.end(); return }
@@ -100,7 +100,7 @@ const server = http.createServer((req, res) => {
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 8 * 1024 });
 
 wss.on('connection', ws => {
-  clients.set(ws, { nick: null, id: null, token: null, color: null, alive: true, buckets: 8, refill: Date.now() });
+  clients.set(ws, { nick: null, username: null, id: null, token: null, color: null, alive: true, buckets: 8, refill: Date.now() });
   ws.on('pong', () => { const c = clients.get(ws); if (c) c.alive = true });
   ws.on('error', () => {});
   ws.on('close', () => { const c = clients.get(ws); const had = c && c.nick; drop(ws); if (had) syncAll() });
@@ -113,8 +113,11 @@ wss.on('connection', ws => {
     if (d.t === 'join'){
       if (c.nick) return;
       const nick = typeof d.nick === 'string' ? d.nick.trim().replace(/\s+/g, ' ') : '';
+      const username = typeof d.username === 'string' ? d.username.trim().replace(/^@/, '').replace(/\s+/g, '') : '';
       const token = typeof d.token === 'string' && /^[\w-]{8,64}$/.test(d.token) ? d.token : null;
       if (!NICK_RE.test(nick) || !token){ send(ws, { t: 'err', code: 'bad-nick' }); return }
+      if (username && !UNAME_RE.test(username)){ send(ws, { t: 'err', code: 'bad-username', username }); return }
+      // вытесняем свою же старую вкладку
       for (const [ows, oc] of clients){
         if (ows !== ws && oc.token === token){ drop(ows); try { ows.close(4000, 'replaced') } catch (e) {} break }
       }
@@ -122,17 +125,26 @@ wss.on('connection', ws => {
       const p = leaves.get(token);
       if (p){ clearTimeout(p.timer); leaves.delete(token);
         if (p.nick === nick) silent = true; else event('leave', p.nick) }
-      const taken = Object.entries(state.users).some(([t, n]) => t !== token && n.toLowerCase() === nick.toLowerCase());
-      if (taken){ send(ws, { t: 'err', code: 'nick-taken' }); return }
-      state.users[token] = nick; save();
-      c.id = uid(6); c.nick = nick; c.token = token; c.color = color(nick);
+      // ник закреплён за токеном
+      const nickTaken = Object.entries(state.users).some(([t, n]) => t !== token && n.toLowerCase() === nick.toLowerCase());
+      if (nickTaken){ send(ws, { t: 'err', code: 'nick-taken' }); return }
+      // username уникален
+      if (username){
+        const unameTaken = Object.entries(state.usernames).some(([t, u]) => t !== token && u.toLowerCase() === username.toLowerCase());
+        if (unameTaken){ send(ws, { t: 'err', code: 'username-taken', username }); return }
+      }
+      state.users[token] = nick;
+      if (username) state.usernames[token] = username;
+      else delete state.usernames[token];
+      save();
+      c.id = uid(6); c.nick = nick; c.username = username; c.token = token; c.color = color(nick);
       c.buckets = 8; c.refill = Date.now();
       tokenWs.set(token, ws);
-      send(ws, { t: 'joined', you: { id: c.id, nick }, users: usersFor(token), dms: dmsFor(token), channels: channelsFor(token) });
+      send(ws, { t: 'joined', you: { id: c.id, nick, username }, users: usersFor(token), dms: dmsFor(token), channels: channelsFor(token) });
       const q = queue.get(token);
       if (q && q.length){ queue.delete(token); for (const m of q) send(ws, m); log('flush ' + q.length + ' → ' + nick) }
       if (!silent) event('join', nick);
-      syncAll(); log('join: ' + nick + ' (online: ' + tokenWs.size + ')');
+      syncAll(); log('join: ' + nick + (username ? ' @' + username : '') + ' (online: ' + tokenWs.size + ')');
       return;
     }
 
@@ -147,7 +159,7 @@ wss.on('connection', ws => {
       if (c.buckets < 1){ send(ws, { t: 'err', code: 'rate' }); return }
       c.buckets -= 1;
       const nonce = typeof d.nonce === 'string' ? d.nonce.slice(0, 40) : null;
-      const base = { t: 'msg', id: uid(8), nonce, from: { id: c.id, nick: c.nick }, text, ts: now, chat };
+      const base = { t: 'msg', id: uid(8), nonce, from: { id: c.id, nick: c.nick, username: c.username || '' }, text, ts: now, chat };
       bcast({ t: 'typing', chat, nick: c.nick, on: false });
       if (chat === 'orb'){ bcast(Object.assign({}, base, { dl: true })); return }
       if (chat.indexOf('dm:') === 0){
@@ -184,6 +196,30 @@ wss.on('connection', ws => {
       if (c.buckets < 1){ send(ws, { t: 'err', code: 'rate' }); return }
       c.buckets -= 1;
       const base = { t: 'msg-edit', id, from: { id: c.id, nick: c.nick }, text, ts: now, chat };
+      if (chat === 'orb'){ bcast(base); return }
+      if (chat.indexOf('dm:') === 0){
+        const pr = state.dms[chat.slice(3)];
+        if (!pr || !pr.tokens.includes(c.token)){ send(ws, { t: 'err', code: 'no-dm' }); return }
+        const pt = peerOf(pr, c.token), pw = tokenWs.get(pt);
+        if (pw) send(pw, base);
+        send(ws, base);
+        return;
+      }
+      if (chat.indexOf('ch:') === 0){
+        const ch = state.channels[chat.slice(3)];
+        if (!ch || ch.owner !== c.token){ send(ws, { t: 'err', code: 'not-owner' }); return }
+        for (const st of ch.subs){ const sw = tokenWs.get(st); if (sw) send(sw, base) }
+        send(ws, base);
+        return;
+      }
+      return;
+    }
+
+    if (d.t === 'msg-delete'){
+      const id = typeof d.id === 'string' ? d.id : '';
+      const chat = typeof d.chat === 'string' ? d.chat : '';
+      if (!id){ send(ws, { t: 'err', code: 'bad-delete' }); return }
+      const base = { t: 'msg-delete', id, from: { id: c.id, nick: c.nick }, chat };
       if (chat === 'orb'){ bcast(base); return }
       if (chat.indexOf('dm:') === 0){
         const pr = state.dms[chat.slice(3)];
@@ -287,7 +323,7 @@ const hb = setInterval(() => {
   bcast({ t: 'hb', ts: Date.now() });
 }, 25000);
 
-server.listen(PORT, () => log('Helm7Caht v3.1 запущена → http://0.0.0.0:' + PORT + ' (relay-only)'));
+server.listen(PORT, () => log('Helm7Caht v3.2 запущена → http://0.0.0.0:' + PORT + ' (relay-only)'));
 
 function shutdown(){
   clearInterval(hb);
