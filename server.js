@@ -1,5 +1,5 @@
-/* Helm7Caht v3.2 — relay-only.
-   state.json: ники↔токены, username↔токен, каналы, пары ЛС. Сообщений нет. */
+/* Helm7Caht v3.3 — relay-only.
+   Поддержка опросов (kind: poll) и голосов. Сообщений не хранит. */
 'use strict';
 const http = require('http');
 const fs = require('fs');
@@ -12,7 +12,7 @@ const INDEX = path.join(__dirname, 'index.html');
 const STATE_FILE = path.join(__dirname, 'state.json');
 const NICK_RE = /^[A-Za-zА-Яа-яЁё0-9_\-. ]{2,24}$/;
 const UNAME_RE = /^[A-Za-z0-9_]{3,20}$/;
-const MAX = 1500, QCAP = 300;
+const MAX_TEXT = 1500, MAX_OPTIONS = 6, MIN_OPTIONS = 2, QCAP = 300;
 
 let state = { users: {}, usernames: {}, channels: {}, dms: {} };
 try {
@@ -88,7 +88,7 @@ const server = http.createServer((req, res) => {
   if (url === '/healthz'){
     let q = 0; for (const arr of queue.values()) q += arr.length;
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ ok: true, v: '3.2', online: tokenWs.size, channels: Object.keys(state.channels).length, dms: Object.keys(state.dms).length, queued: q, uptime: Math.round(process.uptime()) }));
+    res.end(JSON.stringify({ ok: true, v: '3.3', online: tokenWs.size, channels: Object.keys(state.channels).length, dms: Object.keys(state.dms).length, queued: q, uptime: Math.round(process.uptime()) }));
     return;
   }
   if (url === '/favicon.ico'){ res.writeHead(204); res.end(); return }
@@ -97,7 +97,7 @@ const server = http.createServer((req, res) => {
 });
 
 /* WebSocket */
-const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 8 * 1024 });
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 16 * 1024 });
 
 wss.on('connection', ws => {
   clients.set(ws, { nick: null, username: null, id: null, token: null, color: null, alive: true, buckets: 8, refill: Date.now() });
@@ -117,7 +117,6 @@ wss.on('connection', ws => {
       const token = typeof d.token === 'string' && /^[\w-]{8,64}$/.test(d.token) ? d.token : null;
       if (!NICK_RE.test(nick) || !token){ send(ws, { t: 'err', code: 'bad-nick' }); return }
       if (username && !UNAME_RE.test(username)){ send(ws, { t: 'err', code: 'bad-username', username }); return }
-      // вытесняем свою же старую вкладку
       for (const [ows, oc] of clients){
         if (ows !== ws && oc.token === token){ drop(ows); try { ows.close(4000, 'replaced') } catch (e) {} break }
       }
@@ -125,10 +124,8 @@ wss.on('connection', ws => {
       const p = leaves.get(token);
       if (p){ clearTimeout(p.timer); leaves.delete(token);
         if (p.nick === nick) silent = true; else event('leave', p.nick) }
-      // ник закреплён за токеном
       const nickTaken = Object.entries(state.users).some(([t, n]) => t !== token && n.toLowerCase() === nick.toLowerCase());
       if (nickTaken){ send(ws, { t: 'err', code: 'nick-taken' }); return }
-      // username уникален
       if (username){
         const unameTaken = Object.entries(state.usernames).some(([t, u]) => t !== token && u.toLowerCase() === username.toLowerCase());
         if (unameTaken){ send(ws, { t: 'err', code: 'username-taken', username }); return }
@@ -150,39 +147,54 @@ wss.on('connection', ws => {
 
     if (!c.nick) return;
 
+    // проверка rate limit
+    function rateCheck(){
+      const now = Date.now();
+      c.buckets = Math.min(8, c.buckets + (now - c.refill) / 700); c.refill = now;
+      if (c.buckets < 1){ send(ws, { t: 'err', code: 'rate' }); return false }
+      c.buckets -= 1; return true;
+    }
+
     if (d.t === 'msg'){
       const text = typeof d.text === 'string' ? d.text.replace(/\s+$/, '') : '';
       const chat = typeof d.chat === 'string' ? d.chat : '';
-      if (!text || text.length > MAX){ send(ws, { t: 'err', code: 'bad-text' }); return }
-      const now = Date.now();
-      c.buckets = Math.min(8, c.buckets + (now - c.refill) / 700); c.refill = now;
-      if (c.buckets < 1){ send(ws, { t: 'err', code: 'rate' }); return }
-      c.buckets -= 1;
+      if (!text || text.length > MAX_TEXT){ send(ws, { t: 'err', code: 'bad-text' }); return }
+      if (!rateCheck()) return;
       const nonce = typeof d.nonce === 'string' ? d.nonce.slice(0, 40) : null;
-      const base = { t: 'msg', id: uid(8), nonce, from: { id: c.id, nick: c.nick, username: c.username || '' }, text, ts: now, chat };
+      const base = { t: 'msg', id: uid(8), nonce, from: { id: c.id, nick: c.nick, username: c.username || '' }, text, ts: Date.now(), chat };
       bcast({ t: 'typing', chat, nick: c.nick, on: false });
-      if (chat === 'orb'){ bcast(Object.assign({}, base, { dl: true })); return }
-      if (chat.indexOf('dm:') === 0){
-        const pr = state.dms[chat.slice(3)];
-        if (!pr || !pr.tokens.includes(c.token)){ send(ws, { t: 'err', code: 'no-dm' }); return }
-        const pt = peerOf(pr, c.token), pw = tokenWs.get(pt);
-        if (pw){ send(pw, Object.assign({}, base, { dl: true })); send(ws, Object.assign({}, base, { dl: true })) }
-        else {
-          let q = queue.get(pt); if (!q){ q = []; queue.set(pt, q) }
-          q.push(Object.assign({}, base, { dl: true }));
-          if (q.length > QCAP) q.shift();
-          send(ws, Object.assign({}, base, { dl: false }));
-        }
-        return;
-      }
-      if (chat.indexOf('ch:') === 0){
-        const ch = state.channels[chat.slice(3)];
-        if (!ch){ send(ws, { t: 'err', code: 'no-ch' }); return }
-        if (ch.owner !== c.token){ send(ws, { t: 'err', code: 'not-owner' }); return }
-        const m = Object.assign({}, base, { dl: true });
-        for (const st of ch.subs){ const sw = tokenWs.get(st); if (sw) send(sw, m) }
-        return;
-      }
+      routeMsg(base, chat, c.token, true);
+      return;
+    }
+
+    if (d.t === 'poll'){
+      const chat = typeof d.chat === 'string' ? d.chat : '';
+      const poll = d.poll;
+      if (!poll || typeof poll.question !== 'string' || !Array.isArray(poll.options)) { send(ws, { t: 'err', code: 'bad-poll' }); return }
+      const q = poll.question.trim();
+      const opts = poll.options.map(o => String(o || '').trim()).filter(Boolean);
+      if (q.length < 1 || q.length > 200){ send(ws, { t: 'err', code: 'bad-poll-q' }); return }
+      if (opts.length < MIN_OPTIONS || opts.length > MAX_OPTIONS){ send(ws, { t: 'err', code: 'bad-poll-opts' }); return }
+      if (!rateCheck()) return;
+      const nonce = typeof d.nonce === 'string' ? d.nonce.slice(0, 40) : null;
+      const base = {
+        t: 'poll', id: uid(8), nonce,
+        from: { id: c.id, nick: c.nick, username: c.username || '' },
+        poll: { question: q, options: opts, votes: {}, author: c.token },
+        ts: Date.now(), chat
+      };
+      routeMsg(base, chat, c.token, false);
+      return;
+    }
+
+    if (d.t === 'poll-vote'){
+      const chat = typeof d.chat === 'string' ? d.chat : '';
+      const msgId = typeof d.id === 'string' ? d.id : '';
+      const opt = Number(d.option);
+      if (!msgId || !Number.isInteger(opt) || opt < 0){ send(ws, { t: 'err', code: 'bad-vote' }); return }
+      if (!rateCheck()) return;
+      const base = { t: 'poll-vote', id: msgId, from: { id: c.id, nick: c.nick }, option: opt, chat };
+      routeMsg(base, chat, c.token, false);
       return;
     }
 
@@ -190,28 +202,10 @@ wss.on('connection', ws => {
       const text = typeof d.text === 'string' ? d.text.replace(/\s+$/, '') : '';
       const chat = typeof d.chat === 'string' ? d.chat : '';
       const id = typeof d.id === 'string' ? d.id : '';
-      if (!text || !id || text.length > MAX){ send(ws, { t: 'err', code: 'bad-edit' }); return }
-      const now = Date.now();
-      c.buckets = Math.min(8, c.buckets + (now - c.refill) / 700); c.refill = now;
-      if (c.buckets < 1){ send(ws, { t: 'err', code: 'rate' }); return }
-      c.buckets -= 1;
-      const base = { t: 'msg-edit', id, from: { id: c.id, nick: c.nick }, text, ts: now, chat };
-      if (chat === 'orb'){ bcast(base); return }
-      if (chat.indexOf('dm:') === 0){
-        const pr = state.dms[chat.slice(3)];
-        if (!pr || !pr.tokens.includes(c.token)){ send(ws, { t: 'err', code: 'no-dm' }); return }
-        const pt = peerOf(pr, c.token), pw = tokenWs.get(pt);
-        if (pw) send(pw, base);
-        send(ws, base);
-        return;
-      }
-      if (chat.indexOf('ch:') === 0){
-        const ch = state.channels[chat.slice(3)];
-        if (!ch || ch.owner !== c.token){ send(ws, { t: 'err', code: 'not-owner' }); return }
-        for (const st of ch.subs){ const sw = tokenWs.get(st); if (sw) send(sw, base) }
-        send(ws, base);
-        return;
-      }
+      if (!text || !id || text.length > MAX_TEXT){ send(ws, { t: 'err', code: 'bad-edit' }); return }
+      if (!rateCheck()) return;
+      const base = { t: 'msg-edit', id, from: { id: c.id, nick: c.nick }, text, ts: Date.now(), chat };
+      routeMsg(base, chat, c.token, false);
       return;
     }
 
@@ -220,22 +214,7 @@ wss.on('connection', ws => {
       const chat = typeof d.chat === 'string' ? d.chat : '';
       if (!id){ send(ws, { t: 'err', code: 'bad-delete' }); return }
       const base = { t: 'msg-delete', id, from: { id: c.id, nick: c.nick }, chat };
-      if (chat === 'orb'){ bcast(base); return }
-      if (chat.indexOf('dm:') === 0){
-        const pr = state.dms[chat.slice(3)];
-        if (!pr || !pr.tokens.includes(c.token)){ send(ws, { t: 'err', code: 'no-dm' }); return }
-        const pt = peerOf(pr, c.token), pw = tokenWs.get(pt);
-        if (pw) send(pw, base);
-        send(ws, base);
-        return;
-      }
-      if (chat.indexOf('ch:') === 0){
-        const ch = state.channels[chat.slice(3)];
-        if (!ch || ch.owner !== c.token){ send(ws, { t: 'err', code: 'not-owner' }); return }
-        for (const st of ch.subs){ const sw = tokenWs.get(st); if (sw) send(sw, base) }
-        send(ws, base);
-        return;
-      }
+      routeMsg(base, chat, c.token, false);
       return;
     }
 
@@ -314,6 +293,33 @@ wss.on('connection', ws => {
   });
 });
 
+// маршрутизация сообщения по чату
+function routeMsg(base, chat, senderToken, isText){
+  bcast({ t: 'typing', chat, nick: base.from.nick, on: false });
+  if (chat === 'orb'){ bcast(base); return }
+  if (chat.indexOf('dm:') === 0){
+    const pr = state.dms[chat.slice(3)];
+    if (!pr || !pr.tokens.includes(senderToken)){ send(clients.get(base.from.id) /* нет ws */, { t: 'err', code: 'no-dm' }); return }
+    const pt = peerOf(pr, senderToken), pw = tokenWs.get(pt);
+    if (pw){ send(pw, Object.assign({}, base, { dl: true })); send(tokenWs.get(senderToken), Object.assign({}, base, { dl: true })) }
+    else {
+      let q = queue.get(pt); if (!q){ q = []; queue.set(pt, q) }
+      q.push(Object.assign({}, base, { dl: true }));
+      if (q.length > QCAP) q.shift();
+      send(tokenWs.get(senderToken), Object.assign({}, base, { dl: false }));
+    }
+    return;
+  }
+  if (chat.indexOf('ch:') === 0){
+    const ch = state.channels[chat.slice(3)];
+    if (!ch){ return }
+    if (isText && ch.owner !== senderToken){ send(tokenWs.get(senderToken), { t: 'err', code: 'not-owner' }); return }
+    const m = Object.assign({}, base, { dl: true });
+    for (const st of ch.subs){ const sw = tokenWs.get(st); if (sw) send(sw, m) }
+    return;
+  }
+}
+
 const hb = setInterval(() => {
   for (const [ws, c] of clients){
     if (!c.alive){ try { ws.terminate() } catch (e) {} continue }
@@ -323,7 +329,7 @@ const hb = setInterval(() => {
   bcast({ t: 'hb', ts: Date.now() });
 }, 25000);
 
-server.listen(PORT, () => log('Helm7Caht v3.2 запущена → http://0.0.0.0:' + PORT + ' (relay-only)'));
+server.listen(PORT, () => log('Helm7Caht v3.3 запущена → http://0.0.0.0:' + PORT + ' (relay-only)'));
 
 function shutdown(){
   clearInterval(hb);
