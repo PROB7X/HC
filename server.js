@@ -1,6 +1,5 @@
-/* ОРБИТА — relay-only сервер мессенджера.
-   Сообщения НЕ хранятся на сервере: только ретрансляция в WebSocket.
-   История переписки живёт в localStorage браузера. */
+/* ОРБИТА v2 — relay-only: сообщения НЕ хранятся на сервере,
+   только ретрансляция в WebSocket. История — в localStorage браузера. */
 'use strict';
 const http = require('http');
 const fs = require('fs');
@@ -9,160 +8,148 @@ const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 
 const PORT = Number(process.env.PORT) || 3434;
-const INDEX_PATH = path.join(__dirname, 'index.html');
-const NICK_RE = /^[\p{L}\p{N}_\-. ]{2,24}$/u;
-const MAX_TEXT = 1500;
+const INDEX = path.join(__dirname, 'index.html');
+const NICK_RE = /^[A-Za-zА-Яа-яЁё0-9_\-. ]{2,24}$/;
+const MAX = 1500;
 
-const clients = new Map();        // ws -> meta
-const nickIndex = new Map();      // lowerNick -> ws
-const pendingLeaves = new Map();  // token -> {timer, user} (анти-дребезг при реконнекте)
+const clients = new Map();   // ws -> meta
+const nicks = new Map();     // lowerNick -> ws
+const leaves = new Map();    // token -> {timer, nick} (тихий реконнект 6с)
 
+const uid = (n = 8) => crypto.randomBytes(n).toString('hex');
+const hue = s => { let h = 0; s = s.toLowerCase(); for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h % 360 };
+const color = s => 'hsl(' + hue(s) + ' 85% 65%)';
+const list = () => [...clients.values()].filter(c => c.nick).map(c => ({ id: c.id, nick: c.nick, color: c.color }));
+const send = (ws, o) => { if (ws.readyState === 1) ws.send(JSON.stringify(o)) };
+const bcast = (o, except) => { const s = JSON.stringify(o); for (const [ws, c] of clients) if (ws !== except && c.nick && ws.readyState === 1) ws.send(s) };
+const presence = ev => bcast({ t: 'users', list: list(), event: ev || null });
 const log = (...a) => console.log(new Date().toISOString(), ...a);
-const uid = (b = 6) => crypto.randomBytes(b).toString('hex');
-function hue(n){ let h = 0; for (const c of n.toLowerCase()) h = (h * 31 + c.codePointAt(0)) >>> 0; return h % 360; }
-const colorOf = n => `hsl(${hue(n)} 84% 64%)`;
-const users = () => [...clients.values()].filter(c => c.joined).map(c => ({ id: c.id, nick: c.nick, color: c.color }));
-function send(ws, obj){ if (ws.readyState === 1) ws.send(JSON.stringify(obj)); }
-function broadcast(obj, except){
-  const s = JSON.stringify(obj);
-  for (const ws of clients.keys()) if (ws !== except && ws.readyState === 1 && clients.get(ws).joined) ws.send(s);
-}
-const broadcastPresence = event => broadcast({ type: 'presence', users: users(), event: event || null });
 
-function detach(ws){
-  const m = clients.get(ws);
-  if (!m) return null;
-  if (m.joined && nickIndex.get(m.nick.toLowerCase()) === ws) nickIndex.delete(m.nick.toLowerCase());
+function drop(ws){
+  const c = clients.get(ws);
+  if (!c) return;
   clients.delete(ws);
-  if (m.joined){
-    broadcast({ type: 'typing', id: m.id, nick: m.nick, isTyping: false });
-    const prev = pendingLeaves.get(m.token);
-    if (prev) clearTimeout(prev.timer);
-    const user = { id: m.id, nick: m.nick, color: m.color };
-    const timer = setTimeout(() => {
-      pendingLeaves.delete(m.token);
-      broadcastPresence({ kind: 'leave', user });
-      log(`leave: ${m.nick}`);
-    }, 8000);
-    pendingLeaves.set(m.token, { timer, user });
-  }
-  return m;
+  if (!c.nick) return;
+  if (nicks.get(c.nick.toLowerCase()) === ws) nicks.delete(c.nick.toLowerCase());
+  bcast({ t: 'typing', nick: c.nick, on: false });
+  const prev = leaves.get(c.token);
+  if (prev) clearTimeout(prev.timer);
+  const nick = c.nick;
+  const timer = setTimeout(() => { leaves.delete(c.token); presence({ kind: 'leave', nick }); log('leave: ' + nick) }, 6000);
+  leaves.set(c.token, { timer, nick });
 }
 
-/* ---------- HTTP: отдаём index.html ---------- */
+/* HTTP */
 const server = http.createServer((req, res) => {
   const url = (req.url || '/').split('?')[0];
   if (url === '/' || url === '/index.html'){
-    fs.readFile(INDEX_PATH, (err, data) => {
-      if (err){ res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('index.html не найден рядом с server.js'); return; }
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+    fs.readFile(INDEX, (err, data) => {
+      if (err){ res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('index.html не найден рядом с server.js'); return }
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end(data);
     });
     return;
   }
   if (url === '/healthz'){
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ ok: true, online: users().length, uptime: process.uptime() }));
+    res.end(JSON.stringify({ ok: true, v: 2, online: list().length, uptime: Math.round(process.uptime()) }));
     return;
   }
-  if (url === '/favicon.ico'){ res.writeHead(204); res.end(); return; }
+  if (url === '/favicon.ico'){ res.writeHead(204); res.end(); return }
   res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
   res.end('404');
 });
 
-/* ---------- WebSocket ---------- */
+/* WebSocket */
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 8 * 1024 });
 
 wss.on('connection', ws => {
-  clients.set(ws, { joined: false, isAlive: true, id: null, nick: null, color: null, token: null, tokens: 8, lastRefill: Date.now() });
-  ws.on('pong', () => { const m = clients.get(ws); if (m) m.isAlive = true; });
+  clients.set(ws, { nick: null, id: null, token: null, color: null, alive: true, buckets: 8, refill: Date.now() });
+  ws.on('pong', () => { const c = clients.get(ws); if (c) c.alive = true });
   ws.on('error', () => {});
-  ws.on('close', () => {
-    const m = detach(ws);
-    if (m && m.joined) broadcastPresence(null);
-  });
+  ws.on('close', () => { const c = clients.get(ws); const had = c && c.nick; drop(ws); if (had) presence(null) });
 
   ws.on('message', buf => {
-    let d; try { d = JSON.parse(buf.toString()); } catch (e) { return; }
-    if (!d || typeof d.type !== 'string') return;
-    const m = clients.get(ws);
-    if (!m) return;
+    let d; try { d = JSON.parse(buf.toString()) } catch (e) { return }
+    if (!d || typeof d.t !== 'string') return;
+    const c = clients.get(ws);
+    if (!c) return;
 
-    if (d.type === 'join'){
-      if (m.joined) return;
+    if (d.t === 'join'){
+      if (c.nick) return;
       const nick = typeof d.nick === 'string' ? d.nick.trim().replace(/\s+/g, ' ') : '';
       const token = typeof d.token === 'string' && /^[\w-]{8,64}$/.test(d.token) ? d.token : null;
-      if (!NICK_RE.test(nick) || !token){ send(ws, { type: 'join-error', code: 'invalid' }); return; }
+      if (!NICK_RE.test(nick) || !token){ send(ws, { t: 'err', code: 'bad-nick' }); return }
 
-      // та же сессия (вкладка/рефреш) — вытесняем старое соединение
-      for (const [ows, om] of clients){
-        if (om.token === token){
-          detach(ows); broadcastPresence(null);
-          try { ows.close(4000, 'replaced'); } catch (e) {}
+      // та же сессия в другой вкладке — вытесняем
+      for (const [ows, oc] of clients){
+        if (ows !== ws && oc.token === token){
+          drop(ows); presence(null);
+          try { ows.close(4000, 'replaced') } catch (e) {}
           break;
         }
       }
-      // тихий реконнект в течение 8с — без системных строк
+      // тихий реконнект в течение 6с — без системных строк
       let silent = false;
-      const pend = pendingLeaves.get(token);
-      if (pend){
-        clearTimeout(pend.timer); pendingLeaves.delete(token);
-        if (pend.user.nick === nick) silent = true;
-        else broadcastPresence({ kind: 'leave', user: pend.user });
+      const p = leaves.get(token);
+      if (p){
+        clearTimeout(p.timer); leaves.delete(token);
+        if (p.nick === nick) silent = true;
+        else presence({ kind: 'leave', nick: p.nick });
       }
-      if (nickIndex.has(nick.toLowerCase())){ send(ws, { type: 'join-error', code: 'nick-taken' }); return; }
+      if (nicks.has(nick.toLowerCase())){ send(ws, { t: 'err', code: 'nick-taken' }); return }
 
-      m.id = uid(); m.nick = nick; m.color = colorOf(nick); m.token = token; m.joined = true;
-      m.tokens = 8; m.lastRefill = Date.now();
-      nickIndex.set(nick.toLowerCase(), ws);
-      send(ws, { type: 'joined', you: { id: m.id, nick: m.nick, color: m.color }, users: users(), serverTime: Date.now() });
-      broadcastPresence(silent ? null : { kind: 'join', user: { id: m.id, nick: m.nick, color: m.color } });
-      log(`join: ${nick} (online: ${users().length})`);
+      c.id = uid(6); c.nick = nick; c.color = color(nick); c.token = token;
+      c.buckets = 8; c.refill = Date.now();
+      nicks.set(nick.toLowerCase(), ws);
+      send(ws, { t: 'joined', you: { id: c.id, nick: c.nick, color: c.color }, list: list() });
+      presence(silent ? null : { kind: 'join', nick });
+      log('join: ' + nick + ' (online: ' + list().length + ')');
       return;
     }
 
-    if (!m.joined) return;
+    if (!c.nick) return;
 
-    if (d.type === 'msg'){
+    if (d.t === 'msg'){
       const text = typeof d.text === 'string' ? d.text.replace(/\s+$/, '') : '';
-      if (!text || text.length > MAX_TEXT){ send(ws, { type: 'error', code: 'bad-text' }); return; }
+      if (!text || text.length > MAX){ send(ws, { t: 'err', code: 'bad-text' }); return }
       const now = Date.now();
-      m.tokens = Math.min(8, m.tokens + (now - m.lastRefill) / 700);
-      m.lastRefill = now;
-      if (m.tokens < 1){ send(ws, { type: 'error', code: 'rate' }); return; }
-      m.tokens -= 1;
-      broadcast({ type: 'typing', id: m.id, nick: m.nick, isTyping: false });
-      broadcast({
-        type: 'msg', id: uid(8),
+      c.buckets = Math.min(8, c.buckets + (now - c.refill) / 700);
+      c.refill = now;
+      if (c.buckets < 1){ send(ws, { t: 'err', code: 'rate' }); return }
+      c.buckets -= 1;
+      bcast({ t: 'typing', nick: c.nick, on: false });
+      bcast({
+        t: 'msg', id: uid(8),
         nonce: typeof d.nonce === 'string' ? d.nonce.slice(0, 40) : null,
-        from: { id: m.id, nick: m.nick, color: m.color },
+        from: { id: c.id, nick: c.nick, color: c.color },
         text, ts: now
       });
       return;
     }
 
-    if (d.type === 'typing'){
-      broadcast({ type: 'typing', id: m.id, nick: m.nick, isTyping: !!d.isTyping }, ws);
+    if (d.t === 'typing'){
+      bcast({ t: 'typing', nick: c.nick, on: !!d.on }, ws);
     }
   });
 });
 
-/* heartbeat: пинг + hb-кадр для watchdog на клиенте */
+/* heartbeat */
 const hb = setInterval(() => {
-  for (const [ws, m] of clients){
-    if (!m.isAlive){ try { ws.terminate(); } catch (e) {} continue; }
-    m.isAlive = false;
-    try { ws.ping(); } catch (e) {}
+  for (const [ws, c] of clients){
+    if (!c.alive){ try { ws.terminate() } catch (e) {} continue }
+    c.alive = false;
+    try { ws.ping() } catch (e) {}
   }
-  broadcast({ type: 'hb', ts: Date.now() });
+  bcast({ t: 'hb', ts: Date.now() });
 }, 25000);
 
-server.listen(PORT, () => log(`ОРБИТА запущена → http://0.0.0.0:${PORT} (relay-only, без хранения сообщений)`));
+server.listen(PORT, () => log('ОРБИТА v2 запущена → http://0.0.0.0:' + PORT + ' (relay-only)'));
 
 function shutdown(){
   clearInterval(hb);
-  for (const p of pendingLeaves.values()) clearTimeout(p.timer);
-  for (const ws of clients.keys()){ try { ws.close(1001, 'server shutdown'); } catch (e) {} }
+  for (const p of leaves.values()) clearTimeout(p.timer);
+  for (const ws of clients.keys()){ try { ws.close(1001, 'shutdown') } catch (e) {} }
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 1500);
 }
