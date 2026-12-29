@@ -1,5 +1,4 @@
-/* Helm7Caht v3.3 — relay-only.
-   Поддержка опросов (kind: poll) и голосов. Сообщений не хранит. */
+/* Helm7Caht v3.4 — relay-only. state.json: ники, username, каналы, ЛС. */
 'use strict';
 const http = require('http');
 const fs = require('fs');
@@ -12,7 +11,7 @@ const INDEX = path.join(__dirname, 'index.html');
 const STATE_FILE = path.join(__dirname, 'state.json');
 const NICK_RE = /^[A-Za-zА-Яа-яЁё0-9_\-. ]{2,24}$/;
 const UNAME_RE = /^[A-Za-z0-9_]{3,20}$/;
-const MAX_TEXT = 1500, MAX_OPTIONS = 6, MIN_OPTIONS = 2, QCAP = 300;
+const MAX = 1500, QCAP = 300;
 
 let state = { users: {}, usernames: {}, channels: {}, dms: {} };
 try {
@@ -74,12 +73,11 @@ function drop(ws){
   leaves.set(c.token, { timer, nick });
 }
 
-/* HTTP */
 const server = http.createServer((req, res) => {
   const url = (req.url || '/').split('?')[0];
   if (url === '/' || url === '/index.html'){
     fs.readFile(INDEX, (err, data) => {
-      if (err){ res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('index.html не найден рядом с server.js'); return }
+      if (err){ res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('index.html не найден'); return }
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end(data);
     });
@@ -88,7 +86,7 @@ const server = http.createServer((req, res) => {
   if (url === '/healthz'){
     let q = 0; for (const arr of queue.values()) q += arr.length;
     res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ ok: true, v: '3.3', online: tokenWs.size, channels: Object.keys(state.channels).length, dms: Object.keys(state.dms).length, queued: q, uptime: Math.round(process.uptime()) }));
+    res.end(JSON.stringify({ ok: true, v: '3.4', online: tokenWs.size, channels: Object.keys(state.channels).length, dms: Object.keys(state.dms).length, queued: q, uptime: Math.round(process.uptime()) }));
     return;
   }
   if (url === '/favicon.ico'){ res.writeHead(204); res.end(); return }
@@ -96,7 +94,6 @@ const server = http.createServer((req, res) => {
   res.end('404');
 });
 
-/* WebSocket */
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 16 * 1024 });
 
 wss.on('connection', ws => {
@@ -147,7 +144,6 @@ wss.on('connection', ws => {
 
     if (!c.nick) return;
 
-    // проверка rate limit
     function rateCheck(){
       const now = Date.now();
       c.buckets = Math.min(8, c.buckets + (now - c.refill) / 700); c.refill = now;
@@ -158,7 +154,7 @@ wss.on('connection', ws => {
     if (d.t === 'msg'){
       const text = typeof d.text === 'string' ? d.text.replace(/\s+$/, '') : '';
       const chat = typeof d.chat === 'string' ? d.chat : '';
-      if (!text || text.length > MAX_TEXT){ send(ws, { t: 'err', code: 'bad-text' }); return }
+      if (!text || text.length > MAX){ send(ws, { t: 'err', code: 'bad-text' }); return }
       if (!rateCheck()) return;
       const nonce = typeof d.nonce === 'string' ? d.nonce.slice(0, 40) : null;
       const base = { t: 'msg', id: uid(8), nonce, from: { id: c.id, nick: c.nick, username: c.username || '' }, text, ts: Date.now(), chat };
@@ -167,42 +163,11 @@ wss.on('connection', ws => {
       return;
     }
 
-    if (d.t === 'poll'){
-      const chat = typeof d.chat === 'string' ? d.chat : '';
-      const poll = d.poll;
-      if (!poll || typeof poll.question !== 'string' || !Array.isArray(poll.options)) { send(ws, { t: 'err', code: 'bad-poll' }); return }
-      const q = poll.question.trim();
-      const opts = poll.options.map(o => String(o || '').trim()).filter(Boolean);
-      if (q.length < 1 || q.length > 200){ send(ws, { t: 'err', code: 'bad-poll-q' }); return }
-      if (opts.length < MIN_OPTIONS || opts.length > MAX_OPTIONS){ send(ws, { t: 'err', code: 'bad-poll-opts' }); return }
-      if (!rateCheck()) return;
-      const nonce = typeof d.nonce === 'string' ? d.nonce.slice(0, 40) : null;
-      const base = {
-        t: 'poll', id: uid(8), nonce,
-        from: { id: c.id, nick: c.nick, username: c.username || '' },
-        poll: { question: q, options: opts, votes: {}, author: c.token },
-        ts: Date.now(), chat
-      };
-      routeMsg(base, chat, c.token, false);
-      return;
-    }
-
-    if (d.t === 'poll-vote'){
-      const chat = typeof d.chat === 'string' ? d.chat : '';
-      const msgId = typeof d.id === 'string' ? d.id : '';
-      const opt = Number(d.option);
-      if (!msgId || !Number.isInteger(opt) || opt < 0){ send(ws, { t: 'err', code: 'bad-vote' }); return }
-      if (!rateCheck()) return;
-      const base = { t: 'poll-vote', id: msgId, from: { id: c.id, nick: c.nick }, option: opt, chat };
-      routeMsg(base, chat, c.token, false);
-      return;
-    }
-
     if (d.t === 'msg-edit'){
       const text = typeof d.text === 'string' ? d.text.replace(/\s+$/, '') : '';
       const chat = typeof d.chat === 'string' ? d.chat : '';
       const id = typeof d.id === 'string' ? d.id : '';
-      if (!text || !id || text.length > MAX_TEXT){ send(ws, { t: 'err', code: 'bad-edit' }); return }
+      if (!text || !id || text.length > MAX){ send(ws, { t: 'err', code: 'bad-edit' }); return }
       if (!rateCheck()) return;
       const base = { t: 'msg-edit', id, from: { id: c.id, nick: c.nick }, text, ts: Date.now(), chat };
       routeMsg(base, chat, c.token, false);
@@ -293,13 +258,12 @@ wss.on('connection', ws => {
   });
 });
 
-// маршрутизация сообщения по чату
 function routeMsg(base, chat, senderToken, isText){
   bcast({ t: 'typing', chat, nick: base.from.nick, on: false });
   if (chat === 'orb'){ bcast(base); return }
   if (chat.indexOf('dm:') === 0){
     const pr = state.dms[chat.slice(3)];
-    if (!pr || !pr.tokens.includes(senderToken)){ send(clients.get(base.from.id) /* нет ws */, { t: 'err', code: 'no-dm' }); return }
+    if (!pr || !pr.tokens.includes(senderToken)){ send(tokenWs.get(senderToken), { t: 'err', code: 'no-dm' }); return }
     const pt = peerOf(pr, senderToken), pw = tokenWs.get(pt);
     if (pw){ send(pw, Object.assign({}, base, { dl: true })); send(tokenWs.get(senderToken), Object.assign({}, base, { dl: true })) }
     else {
@@ -329,7 +293,7 @@ const hb = setInterval(() => {
   bcast({ t: 'hb', ts: Date.now() });
 }, 25000);
 
-server.listen(PORT, () => log('Helm7Caht v3.3 запущена → http://0.0.0.0:' + PORT + ' (relay-only)'));
+server.listen(PORT, () => log('Helm7Caht v3.4 запущена → http://0.0.0.0:' + PORT));
 
 function shutdown(){
   clearInterval(hb);
