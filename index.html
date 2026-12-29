@@ -3,906 +3,572 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta name="theme-color" content="#05070f">
+<meta name="theme-color" content="#070b18">
 <title>ОРБИТА — мессенджер</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Ccircle cx='24' cy='24' r='10' fill='%237c5cff'/%3E%3Cellipse cx='24' cy='24' rx='20' ry='8' fill='none' stroke='%2328e0ff' stroke-width='3' transform='rotate(-24 24 24)'/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;900&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{
-  --bg0:#05070f; --bg1:#0a0f22; --surface:#111834; --surface2:#1a2244; --overlay:#0d1330;
-  --line:rgba(124,140,255,.16);
-  --violet:#7c5cff; --cyan:#28e0ff; --magenta:#ff4d9d; --green:#3ddc84;
-  --amber:#ffb020; --red:#ff5c6c; --blue:#4d9fff;
-  --text:#eef1ff; --muted:#98a2c8; --warm:#ffd9a0;
-  --grad:linear-gradient(135deg,#6a5cff,#a03df0 55%,#d63bb0);
-}
-*{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:#5b4ae0 rgba(13,19,48,.6)}
-::-webkit-scrollbar{width:10px;height:10px}
-::-webkit-scrollbar-track{background:rgba(13,19,48,.5);border-radius:8px}
-::-webkit-scrollbar-thumb{background:linear-gradient(180deg,var(--violet),var(--cyan));border-radius:8px;border:2px solid rgba(13,19,48,.6)}
-::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,#9a80ff,#5ceaff)}
+:root{--bg:#070b18;--s1:#131a36;--s2:#1b2348;--line:rgba(130,145,255,.18);--v:#7c5cff;--c:#28e0ff;--txt:#eef1ff;--mut:#98a2c8;--ok:#3ddc84;--warn:#ffb020;--bad:#ff5c6c;--grad:linear-gradient(135deg,#6a5cff,#a03df0 55%,#d63bb0)}
+*{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:#5b4ae0 #0d1330}
+::-webkit-scrollbar{width:8px}::-webkit-scrollbar-thumb{background:#5b4ae0;border-radius:8px}::-webkit-scrollbar-track{background:#0d1330}
 ::selection{background:rgba(124,92,255,.45)}
 html,body{height:100%}
-body{margin:0;background:var(--bg0);color:var(--text);font:400 15px/1.45 Manrope,system-ui,sans-serif;overflow:hidden}
+body{margin:0;background:var(--bg);color:var(--txt);font:400 15px/1.45 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;overflow:hidden}
 [hidden]{display:none!important}
 button{font-family:inherit}
-:focus-visible{outline:2px solid var(--cyan);outline-offset:2px;border-radius:8px}
-.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-
-/* ---- фон: аврора, звёзды, зерно ---- */
-.aurora{position:fixed;border-radius:50%;filter:blur(90px);z-index:0;pointer-events:none;opacity:.5}
-.a1{width:55vw;height:55vw;left:-12vw;top:-18vw;background:radial-gradient(circle,#4630b8,transparent 65%);animation:drift1 46s ease-in-out infinite alternate}
-.a2{width:45vw;height:45vw;right:-15vw;top:20vh;background:radial-gradient(circle,#0e5f8a,transparent 65%);animation:drift2 52s ease-in-out infinite alternate}
-.a3{width:50vw;height:50vw;left:20vw;bottom:-25vh;background:radial-gradient(circle,#7a1f5c,transparent 65%);animation:drift3 60s ease-in-out infinite alternate}
-@keyframes drift1{to{transform:translate(8vw,6vh) scale(1.15)}}
-@keyframes drift2{to{transform:translate(-7vw,-5vh) scale(1.1)}}
-@keyframes drift3{to{transform:translate(6vw,-7vh) scale(1.18)}}
-#stars{position:fixed;inset:0;z-index:1;pointer-events:none}
-.grain{position:fixed;inset:0;z-index:2;pointer-events:none;opacity:.06;background-size:180px;
-  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/></svg>")}
-
-/* ---- шлюз входа ---- */
-.gate{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:16px;overflow-y:auto;
-  background:radial-gradient(1200px 800px at 50% 15%,rgba(124,92,255,.14),transparent 60%),rgba(5,7,15,.35);
-  backdrop-filter:blur(6px);transition:opacity .35s,visibility .35s}
-.gate.hide{opacity:0;visibility:hidden;pointer-events:none}
-.gate-card{width:min(432px,100%);border:1px solid transparent;border-radius:24px;padding:30px 28px;text-align:center;
-  background:linear-gradient(160deg,rgba(19,26,58,.94),rgba(10,14,32,.96)) padding-box,
-             linear-gradient(135deg,var(--violet),var(--cyan) 50%,var(--magenta)) border-box;
-  box-shadow:0 30px 80px rgba(0,0,0,.55),0 0 60px rgba(124,92,255,.15);
-  display:flex;flex-direction:column;gap:14px}
-.gate-card>*{animation:gateIn .55s cubic-bezier(.2,.8,.3,1.1) both}
-.gate-card>*:nth-child(2){animation-delay:.06s}.gate-card>*:nth-child(3){animation-delay:.12s}
-.gate-card>*:nth-child(4){animation-delay:.18s}.gate-card>*:nth-child(5){animation-delay:.24s}
-.gate-card>*:nth-child(6){animation-delay:.3s}.gate-card>*:nth-child(7){animation-delay:.36s}
-.gate-card>*:nth-child(8){animation-delay:.42s}
-@keyframes gateIn{from{opacity:0;transform:translateY(14px)}}
-.gate-card.shake{animation:shake .4s}
-@keyframes shake{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
-.orbit{display:block}
-.gate .orbit{width:74px;height:74px;margin:0 auto}
+.bg{position:fixed;inset:0;z-index:0;pointer-events:none;background:radial-gradient(60vw 60vw at 15% -10%,rgba(106,92,255,.22),transparent 60%),radial-gradient(50vw 50vw at 110% 30%,rgba(40,224,255,.12),transparent 60%),radial-gradient(55vw 55vw at 40% 120%,rgba(214,59,176,.14),transparent 60%)}
+/* вход */
+#gate{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:16px;overflow-y:auto;background:rgba(5,7,15,.35);backdrop-filter:blur(5px);transition:opacity .3s,visibility .3s}
+#gate.hide{opacity:0;visibility:hidden;pointer-events:none}
+.card{width:min(420px,100%);border:1px solid transparent;border-radius:22px;padding:28px 24px;text-align:center;display:flex;flex-direction:column;gap:12px;background:linear-gradient(160deg,rgba(19,26,58,.95),rgba(10,14,32,.97)) padding-box,linear-gradient(135deg,var(--v),var(--c) 50%,#ff4d9d) border-box;box-shadow:0 30px 80px rgba(0,0,0,.55)}
+.orbit{width:70px;height:70px;margin:0 auto;display:block}
 .orb{transform-origin:24px 24px;animation:spin 7s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-.gate h1{margin:0;font:900 30px Unbounded;letter-spacing:.14em;
-  background:linear-gradient(90deg,var(--violet),var(--cyan) 50%,var(--magenta));
-  -webkit-background-clip:text;background-clip:text;color:transparent}
-.gate .sub{margin:0;font-size:13.5px;color:var(--muted)}
-.nick-row{display:flex;gap:12px;align-items:center}
-.ava{width:48px;height:48px;flex:0 0 48px;border-radius:50%;display:grid;place-items:center;
-  font:700 16px Unbounded;border:2px solid var(--line);background:var(--surface2);color:var(--muted);transition:.2s}
-.nick-wrap{flex:1;text-align:left}
-#nickInput{width:100%;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:rgba(13,19,48,.8);
-  color:var(--text);font:600 16px Manrope;outline:none;transition:.2s}
-#nickInput:focus{border-color:var(--violet);box-shadow:0 0 0 3px rgba(124,92,255,.18)}
-.nick-meta{display:flex;justify-content:space-between;margin-top:5px;font:500 10.5px 'JetBrains Mono';color:var(--muted)}
-.gate-err{min-height:18px;font:600 12.5px Manrope;color:var(--red)}
-.btn-primary{display:flex;align-items:center;justify-content:center;gap:9px;height:48px;border:none;border-radius:14px;
-  background:var(--grad);color:#fff;font:800 15px Manrope;letter-spacing:.02em;cursor:pointer;transition:.18s;
-  box-shadow:0 8px 26px rgba(124,92,255,.35)}
-.btn-primary:hover{filter:brightness(1.12);transform:translateY(-1px)}
-.btn-primary:active{transform:scale(.97)}
-.btn-primary:disabled{opacity:.6;cursor:wait;transform:none}
-.btn-primary svg{width:18px;height:18px}
-.btn-primary.loading .ic{display:none}
-.btn-primary .spin{display:none;width:16px;height:16px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite}
-.btn-primary.loading .spin{display:block}
+.card h1{margin:0;font-size:28px;font-weight:900;letter-spacing:.16em;background:linear-gradient(90deg,var(--v),var(--c) 50%,#ff4d9d);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{margin:0;font-size:13px;color:var(--mut)}
+.nickrow{display:flex;gap:10px;align-items:center}
+.av{width:32px;height:32px;flex:0 0 32px;border-radius:50%;border:2px solid var(--line);background:#141c3a;display:grid;place-items:center;font-weight:800;font-size:13px;color:var(--mut)}
+.av.big{width:46px;height:46px;flex:0 0 46px;font-size:16px}
+#nick{flex:1;min-width:0;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:#0d1330;color:var(--txt);font:600 16px system-ui,sans-serif;outline:none;transition:.2s}
+#nick:focus{border-color:var(--v);box-shadow:0 0 0 3px rgba(124,92,255,.18)}
+.meta{display:flex;justify-content:space-between;font-size:10.5px;color:var(--mut);margin-top:-6px}
+.err{min-height:16px;font-size:12.5px;font-weight:600;color:var(--bad);text-align:left}
+#jserr{color:var(--warn);border:1px dashed rgba(255,176,32,.5);border-radius:10px;padding:8px;font-size:11.5px}
+#joinBtn{height:48px;border:none;border-radius:14px;background:var(--grad);color:#fff;font-size:15px;font-weight:800;cursor:pointer;transition:.15s;box-shadow:0 8px 26px rgba(124,92,255,.35)}
+#joinBtn:hover{filter:brightness(1.1)}
+#joinBtn:disabled{opacity:.6;cursor:wait}
 .chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
-.chip-tag{font:600 10.5px 'JetBrains Mono';padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:rgba(17,24,52,.7);color:var(--muted)}
-.chip-tag b{color:var(--cyan);font-weight:600}
-.chip-tag.warm b{color:var(--warm)}
-.chip-tag.mag b{color:var(--magenta)}
-.gate-foot{font:500 10px 'JetBrains Mono';color:var(--muted);opacity:.75}
-
-/* ---- каркас приложения ---- */
-.app{position:relative;z-index:3;height:100vh;height:100dvh;display:flex;flex-direction:column}
-.top{flex:0 0 64px;display:flex;align-items:center;gap:12px;padding:0 14px;position:sticky;top:0;z-index:20;
-  border:0;border-bottom:1px solid transparent;backdrop-filter:blur(14px);
-  background:linear-gradient(rgba(10,15,34,.8),rgba(10,15,34,.8)) padding-box,
-             linear-gradient(90deg,transparent,rgba(124,92,255,.55),rgba(40,224,255,.55),transparent) border-box}
-.app.enter .top{animation:slideDown .5s both}
-.app.enter .side{animation:slideRight .55s .08s both}
-.app.enter .composer{animation:slideUp .55s .12s both}
-@keyframes slideDown{from{opacity:0;transform:translateY(-14px)}}
-@keyframes slideRight{from{opacity:0;transform:translateX(-16px)}}
-@keyframes slideUp{from{opacity:0;transform:translateY(16px)}}
-.brand{display:flex;align-items:center;gap:10px;min-width:0}
-.brand .orbit{width:30px;height:30px;flex:0 0 30px}
-.brand-t{font:700 15px Unbounded;letter-spacing:.18em;line-height:1.1}
-.brand-t span{display:block;font:500 8px 'JetBrains Mono';letter-spacing:.32em;color:var(--muted);text-transform:uppercase}
-.conn{display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);
-  background:rgba(13,19,48,.6);font:600 11px 'JetBrains Mono';white-space:nowrap}
-.conn .dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:0 0 8px}
-.conn.ok .dot{background:var(--green);box-shadow:0 0 10px var(--green);animation:pulse 2.2s infinite}
-.conn.warn .dot{background:var(--amber);box-shadow:0 0 10px var(--amber);animation:pulse 1s infinite}
-.conn.err .dot{background:var(--red);box-shadow:0 0 10px var(--red)}
-@keyframes pulse{50%{opacity:.45}}
-.top-actions{margin-left:auto;display:flex;gap:8px;align-items:center}
-.icon-btn{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:rgba(17,24,52,.7);
-  color:var(--muted);display:grid;place-items:center;cursor:pointer;transition:.16s}
-.icon-btn:hover{color:var(--cyan);border-color:rgba(40,224,255,.45);box-shadow:0 0 16px rgba(40,224,255,.18)}
-.icon-btn:active{transform:scale(.9)}
-.icon-btn svg{width:19px;height:19px}
-.icon-btn .alt{display:none}
-.icon-btn.on .base{display:none}
-.icon-btn.on .alt{display:grid;place-items:center}
-.chip{display:flex;align-items:center;gap:7px;height:40px;padding:0 13px;border-radius:12px;border:1px solid var(--line);
-  background:rgba(17,24,52,.7);color:var(--text);font:700 13px Manrope;cursor:pointer;transition:.16s}
-.chip svg{width:17px;height:17px;color:var(--violet)}
-.chip:hover{border-color:rgba(124,92,255,.5);box-shadow:0 0 16px rgba(124,92,255,.2)}
-.side.flash{animation:flash .6s}
-@keyframes flash{30%{box-shadow:inset 0 0 0 2px rgba(40,224,255,.5)}}
-
-.main{flex:1;display:flex;min-height:0}
-.scrim{position:fixed;inset:64px 0 0 0;z-index:34;background:rgba(4,6,14,.6);backdrop-filter:blur(2px);opacity:0;pointer-events:none;transition:.25s}
-.scrim.show{opacity:1;pointer-events:auto}
-.side{width:292px;flex:0 0 292px;display:flex;flex-direction:column;gap:12px;padding:16px 14px;min-height:0;
-  border-right:1px solid var(--line);background:rgba(10,15,34,.55);backdrop-filter:blur(10px)}
-.side-label{font:600 10px 'JetBrains Mono';letter-spacing:.22em;color:var(--muted);text-transform:uppercase;display:flex;justify-content:space-between;align-items:center}
-.side-label b{color:var(--cyan);font-weight:600}
-.search-wrap{position:relative}
-.search-wrap svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);width:15px;height:15px;color:var(--muted);pointer-events:none}
-#searchInput{width:100%;padding:9px 30px 9px 34px;border-radius:12px;border:1px solid var(--line);background:rgba(13,19,48,.8);
-  color:var(--text);font:500 13px Manrope;outline:none;transition:.2s}
-#searchInput:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(40,224,255,.14)}
-#searchClear{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:22px;height:22px;border:none;border-radius:7px;
-  background:none;color:var(--muted);cursor:pointer;display:grid;place-items:center}
-#searchClear:hover{color:var(--red)}
-#searchClear svg{position:static;transform:none;width:13px;height:13px}
-#searchCount{font:600 10.5px 'JetBrains Mono';color:var(--cyan);cursor:pointer;background:none;border:none;padding:0}
-#searchCount:hover{text-decoration:underline}
-.users{flex:1;min-height:0;overflow-y:auto;list-style:none;margin:0;padding:2px;display:flex;flex-direction:column;gap:4px}
-.users li{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;border:1px solid transparent;transition:.15s}
-.users li:hover{background:rgba(124,92,255,.07)}
-.users li.me{border-color:rgba(124,92,255,.35);background:rgba(124,92,255,.09)}
-.users li.dim{opacity:.45}
-.users .ava{width:30px;height:30px;flex:0 0 30px;font-size:11px}
-.users .u-name{flex:1;min-width:0;font:600 13.5px Manrope;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.users .u-tag{font:600 9px 'JetBrains Mono';color:var(--violet);border:1px solid rgba(124,92,255,.4);padding:2px 6px;border-radius:999px}
-.users .u-dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);animation:pulse 2.4s infinite}
-.users .empty-users{justify-content:center;color:var(--muted);font:500 12px 'JetBrains Mono';border:1px dashed var(--line)}
-.self-card{display:flex;align-items:center;gap:10px;padding:10px;border-radius:14px;border:1px solid var(--line);background:rgba(17,24,52,.7)}
-.self-card .ava{width:38px;height:38px;flex:0 0 38px;font-size:13px}
-.self-info{flex:1;min-width:0}
-.self-nick{font:700 14px Manrope;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.self-sub{font:500 9.5px 'JetBrains Mono';color:var(--muted);letter-spacing:.1em}
-.mini-btn{width:30px;height:30px;border-radius:9px;border:1px solid var(--line);background:none;color:var(--muted);cursor:pointer;display:grid;place-items:center;transition:.15s}
-.mini-btn:hover{color:var(--amber);border-color:rgba(255,176,32,.5)}
-.mini-btn svg{width:14px;height:14px}
-.store-card{padding:11px 12px;border-radius:14px;border:1px solid rgba(255,176,32,.25);background:rgba(255,176,32,.06)}
-.store-title{font:600 9.5px 'JetBrains Mono';letter-spacing:.2em;color:var(--warm);text-transform:uppercase}
-.store-line{font:500 11px 'JetBrains Mono';color:var(--muted);margin-top:5px}
-.store-meter{height:5px;border-radius:99px;background:rgba(13,19,48,.9);margin-top:7px;overflow:hidden}
-.store-meter i{display:block;height:100%;width:2%;border-radius:99px;background:linear-gradient(90deg,var(--amber),var(--magenta));transition:width .4s}
-.store-note{font:500 9.5px 'JetBrains Mono';color:var(--muted);margin-top:7px;opacity:.8}
-.clear-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:10px;border-radius:12px;
-  border:1px solid rgba(255,92,108,.35);background:rgba(255,92,108,.08);color:#ff8a95;font:700 12.5px Manrope;cursor:pointer;transition:.16s}
-.clear-btn:hover{background:rgba(255,92,108,.16)}
-.clear-btn svg{width:15px;height:15px}
-.clear-btn.arm{background:linear-gradient(135deg,#e0344a,#ff5c6c);color:#fff;border-color:transparent;animation:pulse 1s infinite}
-
-/* ---- чат ---- */
-.chat{flex:1;display:flex;flex-direction:column;min-width:0;position:relative}
-.banner{margin:10px 16px 0;padding:10px 14px;border-radius:12px;display:flex;gap:10px;align-items:center;font:600 12.5px Manrope}
-.banner svg{width:16px;height:16px;flex:0 0 16px}
-.banner.warn{border:1px solid rgba(255,176,32,.4);background:rgba(255,176,32,.09);color:var(--warm)}
-.banner.err{border:1px solid rgba(255,92,108,.4);background:rgba(255,92,108,.09);color:#ffb3bb}
-.banner button{margin-left:auto;padding:6px 12px;border-radius:9px;border:none;background:var(--grad);color:#fff;font:700 11.5px Manrope;cursor:pointer}
-.feed{flex:1;min-height:0;overflow-y:auto;padding:22px 22px 10px;display:flex;flex-direction:column;gap:9px}
-.daysep{position:sticky;top:4px;z-index:5;display:flex;justify-content:center;margin:6px 0;pointer-events:none}
-.daysep span{font:600 10.5px 'JetBrains Mono';letter-spacing:.1em;text-transform:uppercase;color:var(--muted);
-  background:rgba(13,19,48,.88);border:1px solid var(--line);padding:4px 13px;border-radius:999px;backdrop-filter:blur(8px)}
-.sys{display:flex;justify-content:center;align-items:center;gap:6px;font:500 11.5px 'JetBrains Mono';color:var(--muted);margin:2px 0;animation:msgIn .3s both;text-align:center}
-.sys svg{width:12px;height:12px;flex:0 0 12px;color:var(--violet)}
-.sys.out svg{color:var(--muted)}
-.msg{display:flex;gap:10px;align-items:flex-end;animation:msgIn .28s cubic-bezier(.2,.9,.3,1.15) both;transition:opacity .2s,filter .2s}
-@keyframes msgIn{from{opacity:0;transform:translateY(10px) scale(.97)}}
-.msg.mine{justify-content:flex-end}
-.msg.grouped{margin-top:-4px}
-.msg .ava{width:34px;height:34px;flex:0 0 34px;font-size:12px}
-.msg.grouped .ava{visibility:hidden}
-.msg-col{display:flex;flex-direction:column;gap:4px;max-width:min(72%,560px)}
-.mine .msg-col{align-items:flex-end}
-.msg-nick{font:700 12px Manrope;margin-left:4px}
-.bubble{position:relative;padding:10px 14px;border-radius:16px 16px 16px 6px;background:var(--surface2);
-  border:1px solid var(--line);font-size:15px;line-height:1.45;white-space:pre-wrap;word-break:break-word;
-  box-shadow:0 4px 18px rgba(3,6,18,.35);transition:box-shadow .2s}
-.mine .bubble{border-radius:16px 16px 6px 16px;background:linear-gradient(135deg,#5b4ae0,#7c3fd6 60%,#9838c8);
-  border-color:rgba(160,120,255,.35);color:#fff;box-shadow:0 6px 22px rgba(108,70,220,.35)}
-.bubble.jumbo{font-size:40px;line-height:1.2;background:transparent;border:none;box-shadow:none;padding:2px 6px}
-.meta{display:inline-flex;align-items:center;gap:5px;float:right;margin:9px -4px -2px 10px;font:500 10.5px 'JetBrains Mono';color:rgba(230,235,255,.55)}
-.mine .meta{color:rgba(255,255,255,.78)}
-.tick{display:inline-flex;align-items:center}
-.tick svg{width:12px;height:12px}
-.tick.ok{color:var(--cyan)}
-.mine .tick.ok{color:#a8f4ff}
-.tick.sending{opacity:.7}
-.tick.failed{border:none;background:none;padding:0;color:var(--amber);cursor:pointer}
-.tick.failed:hover{transform:scale(1.2)}
-.lnk{color:var(--cyan);text-decoration:underline;text-underline-offset:2px}
-.mine .lnk{color:#bfefff}
-.tools{position:absolute;top:-15px;right:8px;display:flex;gap:4px;opacity:0;transform:translateY(4px);transition:.15s;z-index:6}
-.bubble:hover .tools,.msg.show-tools .tools,.bubble:focus-within .tools{opacity:1;transform:none}
-.tools button{width:26px;height:26px;border-radius:8px;background:var(--overlay);border:1px solid var(--line);color:var(--muted);display:grid;place-items:center;cursor:pointer;transition:.13s}
-.tools button:hover{color:var(--cyan);border-color:rgba(40,224,255,.5)}
-.tools button[data-act="del"]:hover{color:var(--red);border-color:rgba(255,92,108,.5)}
-.tools svg{width:13px;height:13px}
-.feed .msg.dim,.feed .sys.dim{opacity:.18;filter:saturate(.3)}
-.feed .msg.hit .bubble{box-shadow:0 0 0 2px rgba(40,224,255,.55),0 6px 22px rgba(40,224,255,.15)}
-.empty{position:absolute;inset:0 0 130px 0;display:grid;place-items:center;pointer-events:none;z-index:4}
-.empty-card{pointer-events:auto;text-align:center;max-width:420px;padding:24px;animation:gateIn .6s .2s both}
-.empty-card svg.sat{width:170px;height:130px;margin:0 auto 6px;display:block;animation:float 5s ease-in-out infinite}
-@keyframes float{50%{transform:translateY(-9px)}}
-.empty-card h3{margin:6px 0;font:700 20px Unbounded;letter-spacing:.06em}
-.empty-card p{margin:0 0 16px;font-size:13px;color:var(--muted);line-height:1.6}
-.empty-card p b{color:var(--warm);font-weight:600}
-.empty-card .btn-primary{height:42px;padding:0 22px;margin:0 auto;font-size:13.5px}
-.jump{position:absolute;right:20px;bottom:158px;z-index:15;display:flex;align-items:center;gap:7px;padding:9px 15px;border:none;border-radius:999px;
-  background:linear-gradient(135deg,var(--cyan),var(--violet));color:#04101c;font:800 12.5px Manrope;cursor:pointer;
-  box-shadow:0 8px 26px rgba(40,224,255,.35);animation:msgIn .25s both}
-.jump svg{width:14px;height:14px}
-.jump:hover{filter:brightness(1.1)}
-.typing{height:22px;padding:0 24px;display:flex;align-items:center;gap:8px;font:500 11.5px 'JetBrains Mono';color:var(--muted);opacity:0;transition:.2s}
-.typing.on{opacity:1}
+.chips span{font-size:10.5px;padding:4px 10px;border-radius:99px;border:1px solid var(--line);background:rgba(17,24,52,.7);color:var(--mut)}
+.foot{font-size:10px;color:var(--mut);opacity:.7}
+/* приложение */
+#app{position:relative;z-index:1;display:flex;flex-direction:column;height:100vh;height:100dvh}
+header{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);background:rgba(10,15,34,.85);backdrop-filter:blur(10px);position:relative;z-index:20}
+.brand{display:flex;gap:8px;align-items:center;font-weight:900;letter-spacing:.16em;font-size:14px;white-space:nowrap}
+.brand svg{width:26px;height:26px}
+.status{display:flex;gap:6px;align-items:center;font-size:11px;color:var(--mut);border:1px solid var(--line);padding:4px 10px;border-radius:99px;white-space:nowrap}
+.status i{width:8px;height:8px;border-radius:50%;background:var(--mut);flex:0 0 8px}
+.status.ok i{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.status.warn i{background:var(--warn);box-shadow:0 0 8px var(--warn);animation:pulse 1s infinite}
+.status.err i{background:var(--bad);box-shadow:0 0 8px var(--bad)}
+@keyframes pulse{50%{opacity:.4}}
+.sp{flex:1}
+.ibtn{height:36px;min-width:36px;padding:0 9px;border-radius:10px;border:1px solid var(--line);background:#141c3a;color:var(--txt);cursor:pointer;display:inline-flex;align-items:center;gap:5px;justify-content:center;font-size:14px;transition:.15s}
+.ibtn:hover{border-color:var(--c)}
+.ibtn:active{transform:scale(.92)}
+.ibtn svg{width:17px;height:17px}
+#fsBtn .off{display:none}
+#fsBtn.on .onn{display:none}
+#fsBtn.on .off{display:block}
+/* панель пользователей */
+#panel{position:absolute;top:56px;right:10px;z-index:30;width:min(300px,calc(100vw - 20px));background:rgba(14,21,48,.97);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px;box-shadow:0 20px 50px rgba(0,0,0,.5);animation:in .18s both}
+.ptitle{font-size:10px;font-weight:700;letter-spacing:.2em;color:var(--mut);text-transform:uppercase}
+#ulist{overflow-y:auto;max-height:38vh;display:flex;flex-direction:column;gap:4px}
+.u{display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:10px;border:1px solid transparent}
+.u.me{background:rgba(124,92,255,.12);border-color:rgba(124,92,255,.35)}
+.u .nm{flex:1;min-width:0;font-size:13.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.u .tag{font-size:9px;color:var(--v);border:1px solid rgba(124,92,255,.5);border-radius:99px;padding:1px 6px}
+.u i{width:7px;height:7px;flex:0 0 7px;background:var(--ok);border-radius:50%;box-shadow:0 0 6px var(--ok)}
+.pfoot{font-size:10.5px;color:var(--mut)}
+.prow{display:flex;gap:6px}
+.ghost,.danger{flex:1;padding:8px;border-radius:10px;font-size:12px;font-weight:700;cursor:pointer}
+.ghost{background:none;border:1px solid var(--line);color:var(--mut)}
+.ghost:hover{color:var(--c);border-color:var(--c)}
+.danger{background:rgba(255,92,108,.1);border:1px solid rgba(255,92,108,.4);color:#ff8a95}
+.danger.arm{background:#e0344a;color:#fff;border-color:transparent}
+/* баннер */
+#banner{display:flex;gap:10px;align-items:center;margin:8px 12px 0;padding:9px 12px;border-radius:12px;border:1px solid rgba(255,176,32,.4);background:rgba(255,176,32,.08);color:#ffd9a0;font-size:12.5px;font-weight:600}
+#bbtn{margin-left:auto;border:none;background:var(--grad);color:#fff;padding:6px 12px;border-radius:9px;font-weight:700;font-size:11.5px;cursor:pointer;white-space:nowrap}
+/* лента */
+#feed{flex:1;min-height:0;overflow-y:auto;padding:16px 14px 8px;display:flex;flex-direction:column;gap:7px}
+.row{display:flex;gap:8px;align-items:flex-end;animation:in .22s both}
+.row.mine{justify-content:flex-end}
+@keyframes in{from{opacity:0;transform:translateY(8px)}}
+.bub{max-width:min(78%,560px);background:var(--s2);border:1px solid var(--line);padding:8px 12px;border-radius:14px 14px 14px 5px;white-space:pre-wrap;word-break:break-word;font-size:15px;line-height:1.45;box-shadow:0 4px 16px rgba(3,6,18,.3)}
+.mine .bub{background:linear-gradient(135deg,#5b4ae0,#9333ea);border-color:rgba(160,120,255,.4);border-radius:14px 14px 5px 14px;color:#fff}
+.nk{font-size:12px;font-weight:800;margin-bottom:2px}
+.meta{float:right;margin:8px -2px -2px 10px;font-size:10px;color:rgba(230,235,255,.55);display:inline-flex;gap:4px;align-items:center}
+.mine .meta{color:rgba(255,255,255,.75)}
+.st.ok{color:#7ef0ff}
+.st.sending{opacity:.6}
+.st.failed{color:var(--warn);cursor:pointer;font-weight:800;border:1px solid var(--warn);border-radius:6px;padding:0 5px}
+.sep{display:flex;justify-content:center;margin:8px 0 2px}
+.sep span{font-size:10.5px;color:var(--mut);border:1px solid var(--line);background:#0d1330;padding:3px 12px;border-radius:99px}
+.sys{text-align:center;font-size:11.5px;color:var(--mut);margin:4px 0;animation:in .25s both}
+/* пустой эфир */
+#empty{position:absolute;inset:70px 0 110px;display:grid;place-items:center;pointer-events:none;text-align:center;padding:20px;z-index:5}
+#empty .ico{font-size:46px;animation:float 4s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-8px)}}
+#empty h3{margin:8px 0 6px;font-size:19px;font-weight:900;letter-spacing:.08em}
+#empty p{margin:0 auto;max-width:330px;font-size:12.5px;color:var(--mut);line-height:1.6}
+#empty b{color:#ffd9a0}
+#jump{position:absolute;right:14px;bottom:118px;z-index:15;border:none;background:linear-gradient(135deg,var(--c),var(--v));color:#04101c;font-weight:800;font-size:12px;padding:8px 14px;border-radius:99px;cursor:pointer;box-shadow:0 6px 20px rgba(40,224,255,.3);animation:in .2s both}
+/* печатает */
+#typing{height:20px;padding:0 16px;font-size:11.5px;color:var(--mut);display:flex;gap:7px;align-items:center}
 .dots{display:inline-flex;gap:3px}
-.dots i{width:5px;height:5px;border-radius:50%;background:var(--cyan);animation:blink 1.2s infinite}
+.dots i{width:4px;height:4px;background:var(--c);border-radius:50%;animation:blink 1.2s infinite}
 .dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}
-@keyframes blink{40%{opacity:.25;transform:translateY(-2px)}}
-.composer{position:relative;padding:8px 16px calc(12px + env(safe-area-inset-bottom))}
-.comp-row{display:flex;gap:10px;align-items:flex-end;padding:10px 12px;border-radius:18px;border:1px solid var(--line);
-  background:rgba(17,24,52,.88);backdrop-filter:blur(10px);transition:.2s}
-.comp-row:focus-within{border-color:rgba(124,92,255,.55);box-shadow:0 0 0 3px rgba(124,92,255,.14)}
-.composer.off .comp-row{opacity:.7}
-#ta{flex:1;background:none;border:none;resize:none;color:var(--text);font:400 15px/1.45 Manrope;max-height:140px;min-height:24px;outline:none;padding:6px 2px}
-#ta::placeholder{color:var(--muted)}
-.count{font:500 10.5px 'JetBrains Mono';color:var(--muted);padding-bottom:9px;white-space:nowrap}
-.count.warn{color:var(--amber)}.count.max{color:var(--red)}
-.send{width:44px;height:44px;flex:0 0 44px;border:none;border-radius:14px;background:var(--grad);color:#fff;display:grid;place-items:center;cursor:pointer;transition:.16s;box-shadow:0 6px 20px rgba(124,92,255,.35)}
-.send svg{width:19px;height:19px;margin-left:-2px}
-.send:hover:not(:disabled){filter:brightness(1.12);transform:translateY(-1px)}
-.send:active:not(:disabled){transform:scale(.9)}
-.send:disabled{opacity:.4;cursor:not-allowed;box-shadow:none}
-.hint{display:flex;justify-content:space-between;margin-top:7px;font:500 10px 'JetBrains Mono';color:var(--muted);opacity:.8}
-.hint b{color:var(--warm);font-weight:500}
-.emoji-panel{position:absolute;bottom:calc(100% + 6px);left:16px;z-index:25;width:min(352px,calc(100vw - 32px));max-height:236px;overflow-y:auto;
-  display:grid;grid-template-columns:repeat(8,1fr);gap:3px;padding:10px;border-radius:16px;border:1px solid var(--line);
-  background:rgba(13,19,48,.97);box-shadow:0 20px 50px rgba(0,0,0,.5);animation:pop .18s cubic-bezier(.2,.9,.3,1.2) both}
-@keyframes pop{from{opacity:0;transform:translateY(8px) scale(.96)}}
-.emoji-panel button{height:36px;border:none;border-radius:10px;background:none;font-size:20px;cursor:pointer;transition:.12s}
-.emoji-panel button:hover{background:var(--surface2);transform:scale(1.18)}
-
-/* ---- тосты ---- */
-.toasts{position:fixed;left:16px;bottom:16px;z-index:90;display:flex;flex-direction:column;gap:8px;max-width:min(370px,calc(100vw - 32px))}
-.toast{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);border-left:3px solid var(--blue);
-  background:rgba(13,19,48,.96);font:600 13px Manrope;box-shadow:0 12px 32px rgba(0,0,0,.45);opacity:0;transform:translateY(8px);transition:.25s}
-.toast.in{opacity:1;transform:none}
-.toast svg{width:16px;height:16px;flex:0 0 16px;color:var(--blue)}
-.toast.success{border-left-color:var(--green)}.toast.success svg{color:var(--green)}
-.toast.warn{border-left-color:var(--amber)}.toast.warn svg{color:var(--amber)}
-.toast.error{border-left-color:var(--red)}.toast.error svg{color:var(--red)}
-.t-text{flex:1;min-width:0}
-.toast .act{border:none;background:none;color:var(--cyan);font:800 12.5px Manrope;cursor:pointer;white-space:nowrap}
-.toast .act:hover{text-decoration:underline}
-.t-close{border:none;background:none;color:var(--muted);cursor:pointer;display:grid;place-items:center;padding:2px}
-.t-close svg{width:13px;height:13px;color:inherit}
-
-@media (max-width:880px){
-  .side{position:fixed;left:0;top:64px;bottom:0;z-index:35;width:min(320px,84vw);transform:translateX(-105%);transition:transform .3s cubic-bezier(.2,.8,.3,1);background:rgba(8,12,28,.97)}
-  .side.open{transform:none;box-shadow:30px 0 60px rgba(0,0,0,.5)}
-  .brand-t span{display:none}
-  .conn{max-width:150px;overflow:hidden}
-  .conn .txt{overflow:hidden;text-overflow:ellipsis}
-  .feed{padding:14px 14px 8px}
-  .msg-col{max-width:86%}
-  .jump{bottom:136px;right:14px}
-  .toasts{bottom:112px}
-  .empty{inset:0 0 110px 0}
-}
-@media (max-width:480px){
-  .brand-t{font-size:13px}
-  .conn{padding:6px 9px}
-  .conn .txt{display:none}
-  .icon-btn,.chip{height:38px}
-  .icon-btn{width:38px}
-  .hint{display:none}
-  .bubble.jumbo{font-size:34px}
-  .empty-card svg.sat{width:130px;height:100px}
-}
-@media (prefers-reduced-motion:reduce){
-  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
-}
+@keyframes blink{40%{opacity:.2;transform:translateY(-2px)}}
+/* композер */
+footer{padding:6px 12px calc(10px + env(safe-area-inset-bottom));position:relative;z-index:10}
+.comp{display:flex;gap:8px;align-items:flex-end;background:#141c3a;border:1px solid var(--line);border-radius:16px;padding:8px 10px;transition:.2s}
+.comp:focus-within{border-color:var(--v);box-shadow:0 0 0 3px rgba(124,92,255,.15)}
+#ta{flex:1;background:none;border:none;resize:none;color:var(--txt);font:400 16px/1.4 system-ui,sans-serif;max-height:120px;min-height:24px;outline:none;padding:4px 2px}
+#ta::placeholder{color:var(--mut)}
+#send{width:42px;height:42px;flex:0 0 42px;border:none;border-radius:12px;background:var(--grad);color:#fff;cursor:pointer;display:grid;place-items:center;transition:.15s;box-shadow:0 6px 18px rgba(124,92,255,.3)}
+#send:disabled{opacity:.4;cursor:not-allowed;box-shadow:none}
+#send:not(:disabled):active{transform:scale(.9)}
+#send svg{width:18px;height:18px;margin-left:-2px}
+.hint{font-size:10px;color:var(--mut);margin-top:6px;text-align:center;opacity:.8}
+/* тосты */
+#toasts{position:fixed;left:12px;bottom:120px;z-index:99;display:flex;flex-direction:column;gap:6px;max-width:min(340px,80vw)}
+.toast{background:#0e1530;border:1px solid var(--line);border-left:3px solid var(--c);padding:9px 12px;border-radius:10px;font-size:12.5px;font-weight:600;animation:in .2s both;transition:opacity .25s}
+.toast.warn{border-left-color:var(--warn)}
+@media(max-width:520px){#stext{display:none}.brand{font-size:12px}.hint{display:none}.bub{max-width:86%}}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 </style>
 </head>
 <body>
+<div class="bg"></div>
 
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <defs>
-    <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#7c5cff"/><stop offset=".5" stop-color="#28e0ff"/><stop offset="1" stop-color="#ff4d9d"/>
-    </linearGradient>
-    <linearGradient id="lg2" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#28e0ff"/><stop offset="1" stop-color="#7c5cff"/>
-    </linearGradient>
-  </defs>
-</svg>
-
-<div class="aurora a1"></div><div class="aurora a2"></div><div class="aurora a3"></div>
-<canvas id="stars"></canvas>
-<div class="grain"></div>
-
-<!-- ШЛЮЗ: вход по нику -->
-<form id="gate" class="gate" autocomplete="off">
-  <div class="gate-card" id="gateCard">
+<div id="gate">
+  <div class="card">
     <svg class="orbit" viewBox="0 0 48 48" aria-hidden="true">
+      <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c5cff"/><stop offset=".5" stop-color="#28e0ff"/><stop offset="1" stop-color="#ff4d9d"/></linearGradient></defs>
       <circle cx="24" cy="24" r="7.5" fill="url(#lg)"/>
       <ellipse cx="24" cy="24" rx="20" ry="8.5" fill="none" stroke="url(#lg)" stroke-width="1.6" opacity=".75" transform="rotate(-24 24 24)"/>
       <g class="orb"><circle cx="44" cy="24" r="3" fill="#28e0ff"/></g>
     </svg>
     <h1>ОРБИТА</h1>
-    <p class="sub">Мессенджер-ретранслятор. Спутник передаёт сигналы —<br>вся переписка живёт только в твоём браузере.</p>
-    <div class="nick-row">
-      <div class="ava" id="gateAva">?</div>
-      <div class="nick-wrap">
-        <input id="nickInput" type="text" maxlength="24" placeholder="Твой ник в эфире…" spellcheck="false" autocapitalize="off" aria-label="Ник">
-        <div class="nick-meta"><span>2–24 символа</span><span id="gateCount">0/24</span></div>
-      </div>
+    <p class="sub">Мессенджер-ретранслятор: сервер передаёт сигналы,<br>вся переписка хранится только в твоём браузере.</p>
+    <div class="nickrow">
+      <div id="gav" class="av big">?</div>
+      <input id="nick" type="text" maxlength="24" placeholder="Твой ник в эфире…" autocomplete="off" spellcheck="false">
     </div>
-    <div class="gate-err" id="gateErr" role="alert"></div>
-    <button class="btn-primary" id="gateBtn" type="submit">
-      <span class="spin"></span><span class="ic" data-icon="plane"></span><span id="gateBtnText">Выйти на связь</span>
-    </button>
-    <div class="chips">
-      <span class="chip-tag"><b>⚡</b> realtime</span>
-      <span class="chip-tag warm"><b>💾</b> localStorage</span>
-      <span class="chip-tag mag"><b>🛰</b> без аккаунтов</span>
-    </div>
-    <div class="gate-foot">сервер — только ретранслятор · история — на устройстве</div>
-  </div>
-</form>
-
-<!-- ПРИЛОЖЕНИЕ -->
-<div id="app" class="app" hidden>
-  <header class="top">
-    <div class="brand">
-      <svg class="orbit" viewBox="0 0 48 48" aria-hidden="true">
-        <circle cx="24" cy="24" r="7.5" fill="url(#lg)"/>
-        <ellipse cx="24" cy="24" rx="20" ry="8.5" fill="none" stroke="url(#lg)" stroke-width="1.6" opacity=".75" transform="rotate(-24 24 24)"/>
-        <g class="orb"><circle cx="44" cy="24" r="3" fill="#28e0ff"/></g>
-      </svg>
-      <div class="brand-t">ОРБИТА<span>relay messenger</span></div>
-    </div>
-    <div class="conn" id="conn"><span class="dot"></span><span class="txt" id="connText">Ожидание</span></div>
-    <div class="top-actions">
-      <button class="chip" id="usersChip" type="button" title="Кто на связи">
-        <span data-icon="users"></span><span id="chipCount">0</span>
-      </button>
-      <button class="icon-btn" id="soundBtn" type="button" title="Звук: вкл/выкл" aria-pressed="true">
-        <span class="base" data-icon="vol"></span><span class="alt" data-icon="volx"></span>
-      </button>
-      <button class="icon-btn" id="fsBtn" type="button" title="На весь экран" aria-label="На весь экран">
-        <span class="base" data-icon="expand"></span><span class="alt" data-icon="compress"></span>
-      </button>
-    </div>
-  </header>
-
-  <div class="main">
-    <div class="scrim" id="scrim"></div>
-    <aside class="side" id="side">
-      <div class="search-wrap">
-        <span data-icon="search"></span>
-        <input id="searchInput" type="text" placeholder="Поиск по истории… (Ctrl+K)" aria-label="Поиск по истории">
-        <button id="searchClear" type="button" title="Сбросить поиск" hidden><span data-icon="x"></span></button>
-      </div>
-      <div class="side-label"><span>На связи · <b id="sideCount">0</b></span><button id="searchCount" type="button" hidden></button></div>
-      <ul class="users" id="users"></ul>
-      <div class="self-card">
-        <div class="ava" id="selfAva">?</div>
-        <div class="self-info"><div class="self-nick" id="selfNick">—</div><div class="self-sub">ЭТО ТЫ</div></div>
-        <button class="mini-btn" id="nickChange" type="button" title="Сменить ник"><span data-icon="pencil"></span></button>
-      </div>
-      <div class="store-card">
-        <div class="store-title">💾 Хранилище устройства</div>
-        <div class="store-line" id="storeLine">0 сообщ. · ~0 КБ</div>
-        <div class="store-meter"><i id="storeMeter"></i></div>
-        <div class="store-note">Сервер не хранит переписку — только localStorage.</div>
-      </div>
-      <button class="clear-btn" id="clearBtn" type="button"><span data-icon="trash"></span><span id="clearText">Очистить историю</span></button>
-    </aside>
-
-    <section class="chat">
-      <div class="banner err" id="replacedBanner" hidden>
-        <span data-icon="wifi"></span><span>Сессия открыта в другой вкладке.</span>
-        <button id="reclaimBtn" type="button">Забрать сессию</button>
-      </div>
-      <div class="banner warn" id="offlineBanner" hidden>
-        <span data-icon="wifi"></span><span>Связь потеряна — переподключение… Пока ты офлайн, новые сообщения не доходят: сервер только ретранслирует.</span>
-      </div>
-      <div class="feed" id="feed" role="log" aria-label="Сообщения"></div>
-      <div class="empty" id="empty">
-        <div class="empty-card">
-          <svg class="sat" viewBox="0 0 170 130" aria-hidden="true">
-            <circle cx="30" cy="22" r="1.6" fill="#28e0ff"/><circle cx="148" cy="16" r="1.3" fill="#ff4d9d"/>
-            <circle cx="158" cy="70" r="1.8" fill="#7c5cff"/><circle cx="16" cy="86" r="1.4" fill="#eef1ff"/>
-            <g transform="rotate(-14 85 65)">
-              <rect x="24" y="56" width="34" height="18" rx="3" fill="url(#lg2)" opacity=".85"/>
-              <rect x="112" y="56" width="34" height="18" rx="3" fill="url(#lg2)" opacity=".85"/>
-              <line x1="58" y1="65" x2="70" y2="65" stroke="#98a2c8" stroke-width="2.5"/>
-              <line x1="100" y1="65" x2="112" y2="65" stroke="#98a2c8" stroke-width="2.5"/>
-              <rect x="70" y="50" width="30" height="30" rx="7" fill="url(#lg)"/>
-              <circle cx="85" cy="42" r="9" fill="none" stroke="#28e0ff" stroke-width="2.5"/>
-              <line x1="85" y1="50" x2="85" y2="46" stroke="#28e0ff" stroke-width="2.5"/>
-            </g>
-            <path d="M96 30 a26 26 0 0 1 14 14" fill="none" stroke="#28e0ff" stroke-width="2" stroke-linecap="round" opacity=".9"/>
-            <path d="M102 20 a38 38 0 0 1 20 20" fill="none" stroke="#7c5cff" stroke-width="2" stroke-linecap="round" opacity=".6"/>
-            <path d="M108 10 a50 50 0 0 1 27 27" fill="none" stroke="#ff4d9d" stroke-width="2" stroke-linecap="round" opacity=".35"/>
-          </svg>
-          <h3>Эфир пуст</h3>
-          <p>Отправь первый сигнал. История сохранится <b>только в этом браузере</b> (localStorage) — сервер лишь ретранслирует сообщения и ничего не записывает.</p>
-          <button class="btn-primary" id="greetBtn" type="button"><span class="ic" data-icon="plane"></span>Поприветствовать 👋</button>
-        </div>
-      </div>
-      <button class="jump" id="jump" type="button" hidden><span data-icon="down"></span><span id="jumpN">1</span> новых</button>
-      <div class="typing" id="typing"><span class="dots"><i></i><i></i><i></i></span><span id="typingText"></span></div>
-      <div class="composer" id="composer">
-        <div class="emoji-panel" id="emojiPanel" hidden></div>
-        <div class="comp-row">
-          <button class="icon-btn" id="emojiBtn" type="button" title="Эмодзи" aria-expanded="false" style="width:38px;height:38px;flex:0 0 38px"><span data-icon="smile"></span></button>
-          <textarea id="ta" rows="1" maxlength="1500" placeholder="Написать в эфир…" aria-label="Текст сообщения"></textarea>
-          <span class="count" id="count">0/1500</span>
-          <button class="send" id="sendBtn" type="button" title="Отправить (Enter)" disabled><span data-icon="plane"></span></button>
-        </div>
-        <div class="hint"><span>Enter — отправить · Shift+Enter — новая строка</span><span>история → <b>localStorage 💾</b></span></div>
-      </div>
-    </section>
+    <div class="meta"><span>2–24 символа</span><span id="cnt">0/24</span></div>
+    <div id="gerr" class="err"></div>
+    <div id="jserr" hidden></div>
+    <button id="joinBtn" type="button">Выйти на связь</button>
+    <div class="chips"><span>⚡ realtime</span><span>💾 localStorage</span><span>🛰 без аккаунтов</span></div>
+    <div class="foot">v2.0 · всё на одной странице · сервер ничего не хранит</div>
   </div>
 </div>
 
-<div class="toasts" id="toasts" aria-live="polite"></div>
-<span class="sr-only" id="announcer" aria-live="polite"></span>
-<noscript><div style="position:fixed;inset:0;z-index:99;display:grid;place-items:center;background:#05070f;color:#eef1ff;font-family:sans-serif">Для ОРБИТЫ нужен JavaScript 🛰</div></noscript>
+<div id="app" hidden>
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="7.5" fill="url(#lg)"/><ellipse cx="24" cy="24" rx="20" ry="8.5" fill="none" stroke="url(#lg)" stroke-width="1.6" opacity=".75" transform="rotate(-24 24 24)"/><g class="orb"><circle cx="44" cy="24" r="3" fill="#28e0ff"/></g></svg>
+      ОРБИТА
+    </div>
+    <div id="status" class="status"><i></i><span id="stext">…</span></div>
+    <div class="sp"></div>
+    <button id="usersBtn" type="button" class="ibtn" title="Кто на связи">👥 <b id="ucount">0</b></button>
+    <button id="soundBtn" type="button" class="ibtn" title="Звук">🔊</button>
+    <button id="fsBtn" type="button" class="ibtn" title="На весь экран">
+      <svg class="onn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M16 3h3a2 2 0 0 1 2 2v3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/><path d="M8 21H5a2 2 0 0 1-2-2v-3"/></svg>
+      <svg class="off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/></svg>
+    </button>
+  </header>
+
+  <div id="panel" hidden>
+    <div class="ptitle">На связи</div>
+    <div id="ulist"></div>
+    <div class="pfoot"><span id="store">0 сообщ. · localStorage</span></div>
+    <div class="prow">
+      <button id="nickBtn" type="button" class="ghost">Сменить ник</button>
+      <button id="clearBtn" type="button" class="danger">Очистить историю</button>
+    </div>
+  </div>
+
+  <div id="banner" hidden><span id="btext"></span><button id="bbtn" type="button" hidden></button></div>
+
+  <main id="feed"></main>
+
+  <div id="empty">
+    <div>
+      <div class="ico">🛰</div>
+      <h3>Эфир пуст</h3>
+      <p>Отправь первый сигнал. История сохранится <b>только в этом браузере</b> (localStorage) — сервер лишь ретранслирует и ничего не записывает.</p>
+    </div>
+  </div>
+
+  <button id="jump" type="button" hidden>↓ новые</button>
+  <div id="typing" hidden><span class="dots"><i></i><i></i><i></i></span><span id="ttext"></span></div>
+
+  <footer>
+    <div class="comp">
+      <textarea id="ta" rows="1" maxlength="1500" placeholder="Написать в эфир…"></textarea>
+      <button id="send" type="button" title="Отправить (Enter)" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4Z"/></svg>
+      </button>
+    </div>
+    <div class="hint">Enter — отправить · Shift+Enter — новая строка · история → localStorage 💾</div>
+  </footer>
+</div>
+
+<div id="toasts"></div>
+<noscript><div style="position:fixed;inset:0;z-index:99;display:grid;place-items:center;background:#070b18;color:#eef1ff">Нужен JavaScript 🛰</div></noscript>
+
+<script>
+/* ловушка ошибок: если основной скрипт побьётся — покажем это на карточке входа */
+window.addEventListener('error', function(e){
+  var b = document.getElementById('jserr');
+  if (b){ b.hidden = false; b.textContent = '⚠ Ошибка скрипта: ' + (e.message || 'неизвестно') + ' (строка ' + (e.lineno || '?') + '). Похоже, файл обрезался при вставке.'; }
+});
+</script>
 
 <script>
 'use strict';
-/* ================= утилиты ================= */
-const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
-const el=(tag,cls)=>{const n=document.createElement(tag);if(cls)n.className=cls;return n};
-const uid=()=> (crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2,12));
-const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const NICK_RE=/^[\p{L}\p{N}_\-. ]{2,24}$/u;
-const HIST_KEY='orbita.history.v1';
-function nickHue(n){let h=0;for(const c of n.toLowerCase()){h=(h*31+c.codePointAt(0))>>>0}return h%360}
-const nickColor=n=>`hsl(${nickHue(n)} 84% 64%)`;
-const nickBg=n=>`hsl(${nickHue(n)} 55% 16%)`;
-function initials(n){const p=n.trim().split(/\s+/);const s=p.length>1?(Array.from(p[0])[0]||'')+(Array.from(p[1])[0]||''):Array.from(p[0]||'?').slice(0,2).join('');return s.toUpperCase()}
-const fmtTime=ts=>new Date(ts).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
-const sameDay=(a,b)=>new Date(a).toDateString()===new Date(b).toDateString();
-function fmtDay(ts){const d=new Date(ts),now=new Date(),y=new Date(Date.now()-864e5);
-  if(d.toDateString()===now.toDateString())return 'Сегодня';
-  if(d.toDateString()===y.toDateString())return 'Вчера';
-  return d.toLocaleDateString('ru-RU',{day:'numeric',month:'long'})+(d.getFullYear()!==now.getFullYear()?' '+d.getFullYear():'')}
-function isJumbo(text){try{const s=text.replace(/\s/g,'');if(!s)return false;
-  if(!/^(\p{Extended_Pictographic}|\uFE0F|\u200D|[\u{1F3FB}-\u{1F3FF}])+$/u.test(s))return false;
-  const m=s.match(/\p{Extended_Pictographic}/gu);return !!m&&m.length<=3}catch(e){return false}}
-
-/* ================= иконки ================= */
-const I=(()=>{const w=p=>`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;return{
-plane:w('<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4Z"/>'),
-expand:w('<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M16 3h3a2 2 0 0 1 2 2v3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/><path d="M8 21H5a2 2 0 0 1-2-2v-3"/>'),
-compress:w('<path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/>'),
-vol:w('<path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a9 9 0 0 1 0 14"/>'),
-volx:w('<path d="M11 5 6 9H2v6h4l5 4z"/><path d="m22 9-6 6"/><path d="m16 9 6 6"/>'),
-users:w('<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>'),
-trash:w('<path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="m19 6-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/>'),
-copy:w('<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>'),
-retry:w('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>'),
-clock:w('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
-check:w('<path d="M20 6 9 17l-5-5"/>'),
-spark:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4Z"/></svg>',
-pencil:w('<path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>'),
-x:w('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'),
-smile:w('<circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01"/><path d="M15 9h.01"/>'),
-down:w('<path d="M12 5v14"/><path d="m5 12 7 7 7-7"/>'),
-wifi:w('<path d="M5 12a11 11 0 0 1 14 0"/><path d="M8.5 15.5a6 6 0 0 1 7 0"/><path d="M12 19h.01"/>'),
-search:w('<circle cx="11" cy="11" r="7"/><path d="m21 21-4-4"/>'),
-info:w('<circle cx="12" cy="12" r="9"/><path d="M12 8h.01"/><path d="M12 12v4"/>'),
-ok:w('<circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 5-5"/>'),
-warn:w('<path d="M12 3 2 21h20Z"/><path d="M12 10v4"/><path d="M12 17.5h.01"/>')
-}})();
-$$('[data-icon]').forEach(n=>{n.innerHTML=I[n.dataset.icon]||''});
-
-/* ================= звук ================= */
-const AudioFX={
-  ctx:null,master:null,enabled:LS.get('orbita.sound')!=='0',
-  ensure(){if(!this.enabled)return false;
-    if(!this.ctx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return false;
-      this.ctx=new AC();this.master=this.ctx.createGain();this.master.gain.value=.5;this.master.connect(this.ctx.destination)}
-    if(this.ctx.state==='suspended')this.ctx.resume();return true},
-  tone(f0,f1,dur,type,vol,delay){if(!this.ensure())return;const t=this.ctx.currentTime+(delay||0);
-    const o=this.ctx.createOscillator(),g=this.ctx.createGain();o.type=type||'sine';
-    o.frequency.setValueAtTime(f0,t);if(f1&&f1!==f0)o.frequency.exponentialRampToValueAtTime(f1,t+dur);
-    g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol||.1,t+.015);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
-    o.connect(g);g.connect(this.master);o.start(t);o.stop(t+dur+.05)},
-  send(){this.tone(540,880,.14,'sine',.1);this.tone(1080,1320,.1,'sine',.05,.05)},
-  recv(){this.tone(760,520,.16,'triangle',.09)},
-  join(){this.tone(523,523,.12,'sine',.07);this.tone(784,784,.16,'sine',.07,.09)},
-  leave(){this.tone(420,300,.18,'sine',.06)},
-  error(){this.tone(200,140,.2,'square',.05)},
-  click(){this.tone(950,950,.05,'sine',.04)},
-  setEnabled(on){this.enabled=on;LS.set('orbita.sound',on?'1':'0');if(this.master)this.master.gain.value=on?.5:0;if(on)this.ensure()}
+const $ = s => document.querySelector(s);
+const el = (t, c) => { const n = document.createElement(t); if (c) n.className = c; return n };
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+const lsGet = k => { try { return localStorage.getItem(k) } catch (e) { return null } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v) } catch (e) {} };
+const NICK_RE = /^[A-Za-zА-Яа-яЁё0-9_\-. ]{2,24}$/;
+const hue = n => { let h = 0; n = n.toLowerCase(); for (let i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) >>> 0; return h % 360 };
+const color = n => 'hsl(' + hue(n) + ' 85% 65%)';
+const pad = x => ('0' + x).slice(-2);
+const fmtTime = ts => { const d = new Date(ts); return pad(d.getHours()) + ':' + pad(d.getMinutes()) };
+const dayKey = ts => { const d = new Date(ts); return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate() };
+const dayLabel = ts => {
+  if (dayKey(ts) === dayKey(Date.now())) return 'Сегодня';
+  if (dayKey(ts) === dayKey(Date.now() - 864e5)) return 'Вчера';
+  return new Date(ts).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
 };
+const TITLE = 'ОРБИТА — мессенджер';
+const HKEY = 'hc.hist.v2';
 
-/* ================= звёздное небо ================= */
-const Stars=(()=>{const cv=$('#stars'),ctx=cv.getContext('2d');
-  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const COLS=['255,255,255','255,255,255','180,200,255','124,92,255','40,224,255','255,77,157'];
-  let W=0,H=0,stars=[],streaks=[],raf=0,last=0,running=false;
-  function resize(){const dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;
-    cv.width=W*dpr;cv.height=H*dpr;cv.style.width=W+'px';cv.style.height=H+'px';ctx.setTransform(dpr,0,0,dpr,0,0);
-    const n=Math.round(Math.min(220,Math.max(70,W*H/9000)));
-    stars=Array.from({length:n},()=>({x:Math.random()*W,y:Math.random()*H,z:.3+Math.random()*.7,r:.4+Math.random()*1.4,p:Math.random()*6.28,s:.4+Math.random()*1.2,c:COLS[Math.random()*COLS.length|0]}));
-    if(reduced)drawStatic()}
-  function drawStatic(){ctx.clearRect(0,0,W,H);for(const st of stars){ctx.fillStyle=`rgba(${st.c},${(.5*st.z).toFixed(2)})`;ctx.beginPath();ctx.arc(st.x,st.y,st.r,0,7);ctx.fill()}}
-  function frame(t){if(!running)return;const dt=Math.min(50,t-last)/1000;last=t;ctx.clearRect(0,0,W,H);
-    ctx.save();ctx.translate(W*.72,H*.28);ctx.rotate(-.35);
-    const R=Math.min(W,H);ctx.strokeStyle='rgba(124,92,255,.1)';ctx.lineWidth=1;
-    ctx.beginPath();ctx.ellipse(0,0,R*.42,R*.16,0,0,6.29);ctx.stroke();
-    const a=t*.00012,sx=Math.cos(a)*R*.42,sy=Math.sin(a)*R*.16;
-    ctx.fillStyle='rgba(40,224,255,.9)';ctx.shadowColor='#28e0ff';ctx.shadowBlur=10;
-    ctx.beginPath();ctx.arc(sx,sy,2.2,0,7);ctx.fill();ctx.restore();
-    for(const st of stars){st.p+=st.s*dt;st.x-=2.4*st.z*dt;st.y+=1.6*st.z*dt;
-      if(st.x<-4)st.x=W+4;if(st.y>H+4)st.y=-4;
-      const al=(.25+.75*Math.pow(Math.sin(st.p),2))*st.z;
-      ctx.fillStyle=`rgba(${st.c},${al.toFixed(3)})`;ctx.beginPath();ctx.arc(st.x,st.y,st.r,0,7);ctx.fill()}
-    for(let i=streaks.length-1;i>=0;i--){const s=streaks[i];s.x+=s.vx*dt;s.y+=s.vy*dt;s.life-=dt;
-      if(s.life<=0){streaks.splice(i,1);continue}
-      const tx=s.x-s.vx*.12,ty=s.y-s.vy*.12,g=ctx.createLinearGradient(s.x,s.y,tx,ty);
-      g.addColorStop(0,`rgba(${s.c},${Math.min(1,s.life).toFixed(2)})`);g.addColorStop(1,`rgba(${s.c},0)`);
-      ctx.save();ctx.strokeStyle=g;ctx.lineWidth=2;ctx.shadowColor=`rgba(${s.c},.9)`;ctx.shadowBlur=12;
-      ctx.beginPath();ctx.moveTo(s.x,s.y);ctx.lineTo(tx,ty);ctx.stroke();ctx.restore()}
-    raf=requestAnimationFrame(frame)}
-  function start(){if(reduced||running)return;running=true;last=performance.now();raf=requestAnimationFrame(frame)}
-  function pause(){running=false;cancelAnimationFrame(raf)}
-  function streak(dir){if(reduced)return;const r=Math.random();
-    streaks.push(dir==='out'
-      ?{x:W*.7+r*W*.2,y:H*.85,vx:-(200+r*150),vy:-(320+r*160),c:'40,224,255',life:1.4}
-      :{x:W*.15+r*W*.35,y:-20,vx:60+r*80,vy:380+r*160,c:'255,77,157',life:1.4});
-    if(streaks.length>6)streaks.shift()}
-  addEventListener('resize',resize);
-  return{init(){resize();start()},start,pause,streak}})();
+const gate = $('#gate'), gav = $('#gav'), nickInput = $('#nick'), cnt = $('#cnt'), gerr = $('#gerr'), joinBtn = $('#joinBtn'),
+app = $('#app'), statusEl = $('#status'), stext = $('#stext'), usersBtn = $('#usersBtn'), ucount = $('#ucount'),
+soundBtn = $('#soundBtn'), fsBtn = $('#fsBtn'), panel = $('#panel'), ulist = $('#ulist'), store = $('#store'),
+nickBtn = $('#nickBtn'), clearBtn = $('#clearBtn'), banner = $('#banner'), btext = $('#btext'), bbtn = $('#bbtn'),
+feed = $('#feed'), empty = $('#empty'), jump = $('#jump'), typing = $('#typing'), ttext = $('#ttext'),
+ta = $('#ta'), send = $('#send'), toasts = $('#toasts');
 
-/* ================= состояние ================= */
-function loadHistory(){try{const a=JSON.parse(LS.get(HIST_KEY)||'[]');if(!Array.isArray(a))return[];
-  return a.filter(e=>e&&e.kind).map(e=>{if(e.kind==='msg'&&e.status==='sending')e.status='failed';return e}).slice(-600)}catch(e){return[]}}
-let token=LS.get('orbita.token');if(!token||!/^[\w-]{8,64}$/.test(token)){token=uid();LS.set('orbita.token',token)}
-const state={nick:(LS.get('orbita.nick')||'').slice(0,24),token,phase:'gate',ws:null,joined:false,you:null,users:[],
-  attempts:0,reconnectTimer:null,lastRecv:0,intentional:false,replaced:false,busy:false,lost:false,
-  unread:0,hiddenUnread:0,typingSent:false,typingTimer:null,typingMap:new Map(),seen:new Set(),
-  history:loadHistory(),lastRender:null,clearArm:false,clearArmTimer:null,clearSnapshot:null,searchQ:'',storageWarned:false};
+function loadHist(){
+  try {
+    const a = JSON.parse(lsGet(HKEY) || '[]');
+    if (!Array.isArray(a)) return [];
+    return a.filter(m => m && m.kind).map(m => { if (m.kind === 'msg' && m.status === 'sending') m.status = 'failed'; return m }).slice(-500);
+  } catch (e) { return [] }
+}
 
-/* ================= DOM ================= */
-const gateEl=$('#gate'),gateCard=$('#gateCard'),nickInput=$('#nickInput'),gateAva=$('#gateAva'),gateCount=$('#gateCount'),
-gateErr=$('#gateErr'),gateBtn=$('#gateBtn'),gateBtnText=$('#gateBtnText'),appEl=$('#app'),connEl=$('#conn'),connText=$('#connText'),
-usersChip=$('#usersChip'),chipCount=$('#chipCount'),soundBtn=$('#soundBtn'),fsBtn=$('#fsBtn'),sideEl=$('#side'),scrimEl=$('#scrim'),
-usersEl=$('#users'),sideCount=$('#sideCount'),selfAva=$('#selfAva'),selfNick=$('#selfNick'),nickChangeBtn=$('#nickChange'),
-storeLine=$('#storeLine'),storeMeter=$('#storeMeter'),clearBtn=$('#clearBtn'),clearText=$('#clearText'),
-replacedBanner=$('#replacedBanner'),reclaimBtn=$('#reclaimBtn'),offlineBanner=$('#offlineBanner'),
-feedEl=$('#feed'),emptyEl=$('#empty'),greetBtn=$('#greetBtn'),jumpEl=$('#jump'),jumpN=$('#jumpN'),
-typingEl=$('#typing'),typingText=$('#typingText'),composerEl=$('#composer'),emojiPanel=$('#emojiPanel'),emojiBtn=$('#emojiBtn'),
-taEl=$('#ta'),countEl=$('#count'),sendBtn=$('#sendBtn'),toastsEl=$('#toasts'),annEl=$('#announcer'),
-searchInput=$('#searchInput'),searchClear=$('#searchClear'),searchCount=$('#searchCount');
+const S = {
+  nick: (lsGet('hc.nick') || '').slice(0, 24), token: lsGet('hc.token'),
+  ws: null, joined: false, you: null, users: [], phase: 'gate',
+  tries: 0, timer: null, last: 0, replaced: false, intentional: false, lost: false,
+  typingSent: false, typingT: null, typers: {}, hist: loadHist(), seen: {},
+  sound: lsGet('hc.sound') !== '0', unread: 0, hid: 0, busy: false
+};
+if (!S.token || S.token.length < 16){ S.token = uid() + uid(); lsSet('hc.token', S.token) }
 
-/* ================= тосты ================= */
-function toast(text,type,opts){type=type||'info';opts=opts||{};
-  while(toastsEl.children.length>=4)toastsEl.firstChild.remove();
-  const t=el('div','toast '+type);t.innerHTML=I[type==='success'?'ok':type==='warn'?'warn':type==='error'?'warn':'info'];
-  const s=el('span','t-text');s.textContent=text;t.append(s);let timer;
-  const dismiss=()=>{clearTimeout(timer);t.classList.remove('in');setTimeout(()=>t.remove(),260)};
-  if(opts.action){const b=el('button','act');b.type='button';b.textContent=opts.action.label;
-    b.onclick=()=>{opts.action.fn();dismiss()};t.append(b)}
-  const x=el('button','t-close');x.type='button';x.title='Закрыть';x.innerHTML=I.x;x.onclick=dismiss;t.append(x);
-  toastsEl.append(t);requestAnimationFrame(()=>t.classList.add('in'));
-  timer=setTimeout(dismiss,opts.duration||4500)}
+function saveHist(){ lsSet(HKEY, JSON.stringify(S.hist)); storeLine() }
+function storeLine(){ store.textContent = S.hist.filter(m => m.kind === 'msg').length + ' сообщ. · localStorage' }
+function toast(text, type){
+  while (toasts.children.length >= 3) toasts.firstChild.remove();
+  const t = el('div', 'toast' + (type ? ' ' + type : '')); t.textContent = text; toasts.appendChild(t);
+  setTimeout(() => { t.style.opacity = '0'; setTimeout(() => t.remove(), 250) }, 3200);
+}
 
-/* ================= рендер ================= */
-function avatarEl(nick,color,cls){const a=el('div','ava'+(cls?' '+cls:''));a.textContent=initials(nick);
-  a.style.borderColor=color;a.style.background=nickBg(nick);a.style.color=color;return a}
-function textFragment(text){const frag=document.createDocumentFragment();const re=/(https?:\/\/[^\s<>"']+)/g;let last=0,m;
-  while((m=re.exec(text))){if(m.index>last)frag.append(document.createTextNode(text.slice(last,m.index)));
-    const a=el('a','lnk');a.href=m[0];a.target='_blank';a.rel='noopener noreferrer';a.textContent=m[0];frag.append(a);last=m.index+m[0].length}
-  if(last<text.length)frag.append(document.createTextNode(text.slice(last)));return frag}
-function tickEl(e){if(e.status==='ok'){const s=el('span','tick ok');s.title='Доставлено на спутник';s.innerHTML=I.check;return s}
-  if(e.status==='sending'){const s=el('span','tick sending');s.title='Отправляется…';s.innerHTML=I.clock;return s}
-  const b=el('button','tick failed');b.type='button';b.dataset.act='retry';b.title='Не доставлено — нажать, чтобы повторить';b.innerHTML=I.retry;return b}
-function sysNode(e){const n=el('div','sys'+(e.icon==='out'?' out':''));n.innerHTML=I.spark;
-  const wrap=el('span');const idx=e.nick?e.text.indexOf(e.nick):-1;
-  if(idx>=0){wrap.append(document.createTextNode(e.text.slice(0,idx)));
-    const b=el('span');b.textContent=e.nick;b.style.color=e.color||'var(--cyan)';wrap.append(b);
-    wrap.append(document.createTextNode(e.text.slice(idx+e.nick.length)))}
-  else wrap.textContent=e.text;
-  n.append(wrap);return n}
-function sepNode(ts){const n=el('div','daysep');const s=el('span');s.textContent=fmtDay(ts);n.append(s);return n}
-function messageNode(e,prev){const wrap=el('div','msg'+(e.mine?' mine':''));wrap.dataset.mid=e.id;if(e.nonce)wrap.dataset.nonce=e.nonce;
-  const grouped=prev&&prev.kind==='msg'&&prev.mine===e.mine&&prev.nick===e.nick&&(e.ts-prev.ts)<180000;
-  if(grouped)wrap.classList.add('grouped');
-  if(!e.mine)wrap.append(avatarEl(e.nick,e.color||nickColor(e.nick)));
-  const col=el('div','msg-col');
-  if(!e.mine&&!grouped){const n=el('div','msg-nick');n.textContent=e.nick;n.style.color=e.color||nickColor(e.nick);col.append(n)}
-  const b=el('div','bubble');if(isJumbo(e.text))b.classList.add('jumbo');
-  b.append(textFragment(e.text));
-  const meta=el('span','meta');const tm=el('span','mtime');tm.textContent=fmtTime(e.ts);meta.append(tm);
-  if(e.mine)meta.append(tickEl(e));
-  b.append(meta);
-  const tools=el('div','tools');
-  const cp=el('button');cp.type='button';cp.dataset.act='copy';cp.title='Скопировать';cp.innerHTML=I.copy;
-  const dl=el('button');dl.type='button';dl.dataset.act='del';dl.title='Удалить у себя';dl.innerHTML=I.trash;
-  tools.append(cp,dl);b.append(tools);col.append(b);wrap.append(col);return wrap}
+/* звук */
+let AC = null;
+function beep(f1, f2){
+  if (!S.sound) return;
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state === 'suspended') AC.resume();
+    const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + 0.12);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.07, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
+    o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + 0.16);
+  } catch (e) {}
+}
 
-const isNearBottom=()=>feedEl.scrollHeight-feedEl.scrollTop-feedEl.clientHeight<120;
-const scrollBottom=smooth=>feedEl.scrollTo({top:feedEl.scrollHeight,behavior:smooth?'smooth':'auto'});
-function jumpShow(){jumpN.textContent=state.unread;jumpEl.hidden=false}
-function jumpHide(){state.unread=0;jumpEl.hidden=true}
-function toggleEmpty(){emptyEl.hidden=state.history.length>0;if(emptyEl.hidden)jumpEl.hidden=jumpEl.hidden&&true;else jumpHide()}
-function renderEntry(e,prev,live,nearBefore){
-  if(e.kind==='sys'){feedEl.append(sysNode(e));state.lastRender={ts:e.ts,kind:'sys'}}
-  else{if(!state.lastRender||!sameDay(state.lastRender.ts,e.ts))feedEl.append(sepNode(e.ts));
-    const node=messageNode(e,prev&&prev.kind==='msg'?prev:null);feedEl.append(node);
-    if(state.searchQ)applySearchToNode(node,e);
-    state.lastRender={ts:e.ts,kind:'msg'}}
-  while(feedEl.childElementCount>860)feedEl.firstElementChild.remove();
-  if(live){if(e.mine||nearBefore){scrollBottom(true);if(nearBefore)jumpHide()}
-    else if(e.kind==='msg'){state.unread++;jumpShow()}}}
-function appendLive(e){const near=isNearBottom();const prev=state.history[state.history.length-1]||null;
-  state.history.push(e);if(state.history.length>600)state.history.splice(0,state.history.length-600);
-  saveHistory();renderEntry(e,prev,true,near);updateStorage();toggleEmpty()}
-function renderAll(){feedEl.replaceChildren();state.lastRender=null;let prev=null;
-  for(const e of state.history){renderEntry(e,prev,false,true);prev=e}
-  toggleEmpty();jumpHide();scrollBottom(false);updateStorage()}
-function updateNodeStatus(e){const node=feedEl.querySelector(`[data-nonce="${e.nonce}"]`);if(!node)return;
-  node.dataset.mid=e.id;const t=node.querySelector('.tick');if(t)t.replaceWith(tickEl(e));
-  const tm=node.querySelector('.mtime');if(tm)tm.textContent=fmtTime(e.ts)}
-function pushSys(text,u,icon){appendLive({kind:'sys',text,ts:Date.now(),nick:u&&u.nick,color:u&&u.color,icon:icon||'in'})}
-function renderUsers(){usersEl.replaceChildren();
-  if(!state.users.length){const li=el('li','empty-users');li.textContent=state.joined?'никого в эфире':'нет связи';usersEl.append(li)}
-  for(const u of state.users){const li=el('li');const me=state.you&&u.id===state.you.id;
-    if(me)li.classList.add('me');if(!state.joined)li.classList.add('dim');
-    li.append(avatarEl(u.nick,u.color));
-    const nm=el('span','u-name');nm.textContent=u.nick;li.append(nm);
-    if(me){const tag=el('span','u-tag');tag.textContent='ВЫ';li.append(tag)}
-    li.append(el('span','u-dot'));usersEl.append(li)}
-  chipCount.textContent=state.users.length;sideCount.textContent=state.users.length}
-function renderTyping(){const now=Date.now();for(const[k,v]of state.typingMap)if(v.until<now)state.typingMap.delete(k);
-  const names=[...state.typingMap.values()].map(v=>v.nick);
-  if(!names.length){typingEl.classList.remove('on');return}
-  typingText.textContent=names.length===1?`${names[0]} печатает…`:names.length===2?`${names[0]} и ${names[1]} печатают…`:'несколько человек печатают…';
-  typingEl.classList.add('on')}
-function updateStorage(){const msgs=state.history.filter(e=>e.kind==='msg').length;
-  const bytes=JSON.stringify(state.history).length*2;
-  storeLine.textContent=`${msgs} сообщ. · ~${(bytes/1024).toFixed(1)} КБ`;
-  storeMeter.style.width=Math.max(2,Math.min(100,bytes/(5*1024*1024)*100))+'%'}
-function updateTitle(){document.title=state.hiddenUnread?`(${state.hiddenUnread}) ОРБИТА`:'ОРБИТА — мессенджер'}
-function setConn(mode,text){connEl.className='conn '+mode;connText.textContent=text;connEl.title=text;
-  composerEl.classList.toggle('off',!state.joined);offlineBanner.hidden=!(state.phase==='chat'&&!state.joined&&!state.replaced);
-  updateSendState()}
-function updateSendState(){sendBtn.disabled=!(state.joined&&taEl.value.trim());taEl.disabled=state.replaced}
-function saveHistory(){try{localStorage.setItem(HIST_KEY,JSON.stringify(state.history))}catch(e){
-  if(!state.storageWarned){state.storageWarned=true;toast('localStorage недоступен — история не сохраняется','warn')}}}
+/* рендер */
+function avNode(nick){
+  const a = el('div', 'av'); a.textContent = (nick[0] || '?').toUpperCase();
+  a.style.color = color(nick); a.style.borderColor = color(nick); return a;
+}
+function sysNode(text){ const n = el('div', 'sys'); n.textContent = text; return n }
+function sepNode(ts){ const n = el('div', 'sep'); const s = el('span'); s.textContent = dayLabel(ts); n.appendChild(s); return n }
+function stText(st){ return st === 'ok' ? '✓' : (st === 'sending' ? '…' : '!') }
+function stTitle(st){ return st === 'ok' ? 'Доставлено' : (st === 'sending' ? 'Отправляется…' : 'Не доставлено — нажми, чтобы повторить') }
+function msgNode(m, prev){
+  const row = el('div', 'row' + (m.mine ? ' mine' : ''));
+  row.dataset.id = m.id; if (m.nonce) row.dataset.nonce = m.nonce;
+  const grouped = prev && prev.kind === 'msg' && prev.mine === m.mine && prev.nick === m.nick && m.ts - prev.ts < 180000;
+  if (!m.mine){ const a = avNode(m.nick); if (grouped) a.style.visibility = 'hidden'; row.appendChild(a) }
+  const b = el('div', 'bub');
+  if (!m.mine && !grouped){ const nk = el('div', 'nk'); nk.textContent = m.nick; nk.style.color = color(m.nick); b.appendChild(nk) }
+  const tx = el('span'); tx.textContent = m.text; b.appendChild(tx);
+  const meta = el('span', 'meta');
+  const tm = el('span', 'tm'); tm.textContent = fmtTime(m.ts); meta.appendChild(tm);
+  if (m.mine){ const st = el('span', 'st ' + m.status); st.textContent = stText(m.status); st.title = stTitle(m.status); meta.appendChild(st) }
+  b.appendChild(meta); row.appendChild(b); return row;
+}
+let lastDay = null;
+function nearBottom(){ return feed.scrollHeight - feed.scrollTop - feed.clientHeight < 120 }
+function toBottom(smooth){ feed.scrollTo({ top: feed.scrollHeight, behavior: smooth ? 'smooth' : 'auto' }) }
+function emptyToggle(){ empty.hidden = S.hist.length > 0; if (!empty.hidden){ jump.hidden = true; S.unread = 0 } }
+function trimFeed(){ while (feed.children.length > 700) feed.firstChild.remove() }
+function renderAll(){
+  feed.innerHTML = ''; lastDay = null; let prev = null;
+  for (const m of S.hist){
+    if (m.kind === 'sys') feed.appendChild(sysNode(m.text));
+    else {
+      if (dayKey(m.ts) !== lastDay){ feed.appendChild(sepNode(m.ts)); lastDay = dayKey(m.ts) }
+      feed.appendChild(msgNode(m, prev));
+    }
+    prev = m;
+  }
+  trimFeed(); emptyToggle(); storeLine(); toBottom(false);
+}
+function appendLive(m){
+  const near = nearBottom(); const prev = S.hist[S.hist.length - 1] || null;
+  S.hist.push(m); if (S.hist.length > 500) S.hist.splice(0, S.hist.length - 500);
+  saveHist();
+  if (m.kind === 'sys') feed.appendChild(sysNode(m.text));
+  else {
+    if (dayKey(m.ts) !== lastDay){ feed.appendChild(sepNode(m.ts)); lastDay = dayKey(m.ts) }
+    feed.appendChild(msgNode(m, prev));
+  }
+  trimFeed(); emptyToggle();
+  if (m.mine || near) toBottom(true);
+  else if (m.kind === 'msg'){ S.unread++; jump.hidden = false }
+}
+function sys(text){ appendLive({ kind: 'sys', text: text, ts: Date.now() }) }
+function updateRow(m){
+  const row = feed.querySelector('[data-nonce="' + m.nonce + '"]'); if (!row) return;
+  row.dataset.id = m.id;
+  const st = row.querySelector('.st');
+  if (st){ st.className = 'st ' + m.status; st.textContent = stText(m.status); st.title = stTitle(m.status) }
+  const tm = row.querySelector('.tm'); if (tm) tm.textContent = fmtTime(m.ts);
+}
+function renderUsers(){
+  ulist.innerHTML = '';
+  if (!S.users.length){ const d = el('div', 'u'); d.textContent = 'никого нет'; d.style.color = 'var(--mut)'; ulist.appendChild(d) }
+  for (const u of S.users){
+    const me = S.you && u.id === S.you.id;
+    const row = el('div', 'u' + (me ? ' me' : ''));
+    row.appendChild(avNode(u.nick));
+    const nm = el('span', 'nm'); nm.textContent = u.nick; row.appendChild(nm);
+    if (me){ const tag = el('span', 'tag'); tag.textContent = 'ТЫ'; row.appendChild(tag) }
+    row.appendChild(el('i')); ulist.appendChild(row);
+  }
+  ucount.textContent = S.users.length;
+}
+function renderTyping(){
+  const now = Date.now(); const names = [];
+  for (const k in S.typers){ if (S.typers[k].until < now) delete S.typers[k]; else names.push(k) }
+  if (!names.length){ typing.hidden = true; return }
+  ttext.textContent = names.length === 1 ? names[0] + ' печатает…' : 'несколько человек печатают…';
+  typing.hidden = false;
+}
+function setStatus(cls, text){ statusEl.className = 'status ' + cls; stext.textContent = text; statusEl.title = text }
+function showBanner(text, label, fn){
+  btext.textContent = text;
+  if (label){ bbtn.hidden = false; bbtn.textContent = label; bbtn.onclick = fn } else { bbtn.hidden = true; bbtn.onclick = null }
+  banner.hidden = false;
+}
+function hideBanner(){ banner.hidden = true }
+function updSend(){ send.disabled = !(S.joined && ta.value.trim().length > 0) }
 
-/* ================= поиск ================= */
-function applySearchToNode(node,e){const hit=state.searchQ&&e.kind==='msg'&&e.text.toLowerCase().includes(state.searchQ);
-  node.classList.toggle('hit',!!hit);node.classList.toggle('dim',!!state.searchQ&&!hit)}
-function applySearch(){const q=state.searchQ;searchClear.hidden=!q;
-  const map=new Map(state.history.map(e=>[e.id,e]));let hits=0,first=null;
-  for(const node of feedEl.children){
-    if(node.classList.contains('msg')){const e=map.get(node.dataset.mid);if(!e)continue;
-      applySearchToNode(node,e);if(q&&node.classList.contains('hit')){hits++;if(!first)first=node}}
-    else if(node.classList.contains('sys'))node.classList.toggle('dim',!!q)}
-  searchCount.hidden=!q;searchCount.textContent=q?`${hits} найдено`:'';
-  searchCount.onclick=()=>{if(first)first.scrollIntoView({block:'center',behavior:'smooth'})}}
-let searchDebounce;
-searchInput.addEventListener('input',()=>{clearTimeout(searchDebounce);
-  searchDebounce=setTimeout(()=>{state.searchQ=searchInput.value.trim().toLowerCase();applySearch()},120)});
-searchInput.addEventListener('keydown',e=>{if(e.key==='Escape'){searchInput.value='';state.searchQ='';applySearch();searchInput.blur()}});
-searchClear.addEventListener('click',()=>{searchInput.value='';state.searchQ='';applySearch();searchInput.focus()});
+/* WebSocket */
+function wsSend(o){ if (S.ws && S.ws.readyState === 1) S.ws.send(JSON.stringify(o)) }
+function retryLater(){
+  if (S.replaced || S.intentional) return;
+  S.tries++;
+  clearTimeout(S.timer);
+  S.timer = setTimeout(connect, Math.min(15000, 800 * Math.pow(1.5, S.tries)));
+}
+function connect(){
+  clearTimeout(S.timer);
+  if (S.ws){ const old = S.ws; S.ws = null; old.onopen = old.onmessage = old.onclose = old.onerror = null; try { old.close() } catch (e) {} }
+  setStatus('warn', S.phase === 'gate' ? 'Подключение…' : 'Переподключение…');
+  let ws;
+  try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws') }
+  catch (e) { retryLater(); return }
+  S.ws = ws;
+  ws.onopen = () => { S.last = Date.now(); ws.send(JSON.stringify({ t: 'join', nick: S.nick, token: S.token })) };
+  ws.onmessage = e => { S.last = Date.now(); let d; try { d = JSON.parse(e.data) } catch (x) { return } handle(d) };
+  ws.onerror = () => {};
+  ws.onclose = e => {
+    if (S.ws !== ws) return;
+    S.ws = null; const was = S.joined; S.joined = false; S.typers = {}; renderTyping(); updSend();
+    if (S.intentional){ S.intentional = false; return }
+    if (e.code === 4000){
+      S.replaced = true; setStatus('err', 'Другая вкладка');
+      showBanner('Сессия открыта в другой вкладке.', 'Забрать', () => { S.replaced = false; S.tries = 0; hideBanner(); connect() });
+      return;
+    }
+    if (was) S.lost = true;
+    if (S.phase === 'chat'){ setStatus('warn', 'Нет связи'); showBanner('Связь потеряна — переподключаюсь…') }
+    else { gateBtnRestore(); gerr.textContent = 'Сервер недоступен — пробую ещё…' }
+    retryLater();
+  };
+}
+function handle(d){
+  switch (d.t){
+    case 'joined': {
+      S.tries = 0; S.replaced = false; S.you = d.you; S.users = d.list || []; S.joined = true;
+      hideBanner(); setStatus('ok', 'В эфире'); renderUsers(); updSend(); gateBtnRestore();
+      if (S.phase === 'gate'){
+        S.phase = 'chat'; app.hidden = false; renderAll();
+        sys('Соединение установлено — ты в эфире как ' + S.you.nick);
+        gate.classList.add('hide'); setTimeout(() => { gate.hidden = true }, 350);
+        beep(520, 780); ta.focus();
+      } else if (S.lost){ S.lost = false; toast('Связь восстановлена 🛰') }
+      break;
+    }
+    case 'err': {
+      gateBtnRestore();
+      if (d.code === 'nick-taken'){
+        const msg = 'Этот ник уже в эфире — выбери другой';
+        if (S.phase === 'chat'){ S.intentional = true; try { S.ws.close() } catch (e) {} S.phase = 'gate'; openGate(msg) }
+        else gerr.textContent = msg;
+      } else if (d.code === 'rate'){
+        toast('Слишком часто — сбавь темп', 'warn');
+        const m = S.hist.slice().reverse().find(x => x.kind === 'msg' && x.mine && x.status === 'sending');
+        if (m){ m.status = 'failed'; saveHist(); updateRow(m) }
+      } else if (S.phase === 'gate') gerr.textContent = 'Ник: 2–24 символа (буквы, цифры, _ - . пробел)';
+      break;
+    }
+    case 'users': {
+      S.users = d.list || []; renderUsers();
+      if (d.event && S.phase === 'chat' && S.you && d.event.nick !== S.you.nick){
+        sys(d.event.nick + (d.event.kind === 'join' ? ' вышел на связь' : ' покинул эфир'));
+        beep(d.event.kind === 'join' ? 600 : 420, d.event.kind === 'join' ? 800 : 300);
+      }
+      break;
+    }
+    case 'msg': {
+      if (S.seen[d.id]) return; S.seen[d.id] = 1;
+      if (S.you && d.from.id === S.you.id){
+        const m = S.hist.find(x => x.nonce && x.nonce === d.nonce);
+        if (m){ m.id = d.id; m.ts = d.ts; m.status = 'ok'; saveHist(); updateRow(m) }
+        return;
+      }
+      appendLive({ id: d.id, kind: 'msg', mine: false, nick: d.from.nick, text: d.text, ts: d.ts, status: 'ok' });
+      beep(700, 500);
+      if (document.hidden){ S.hid++; document.title = '(' + S.hid + ') ОРБИТА' }
+      break;
+    }
+    case 'typing': {
+      if (S.you && d.nick === S.you.nick) return;
+      if (d.on) S.typers[d.nick] = { until: Date.now() + 3000 }; else delete S.typers[d.nick];
+      renderTyping(); break;
+    }
+    case 'hb': break;
+  }
+}
 
-/* ================= WebSocket ================= */
-function wsSend(obj){if(state.ws&&state.ws.readyState===1)state.ws.send(JSON.stringify(obj))}
-function scheduleReconnect(){if(state.replaced||state.intentional)return;
-  const delay=Math.min(15000,1000*Math.pow(1.6,state.attempts))+Math.random()*400;state.attempts++;
-  if(state.phase==='gate'){gateErr.textContent='Сервер недоступен — переподключение…'}
-  clearTimeout(state.reconnectTimer);state.reconnectTimer=setTimeout(connect,delay)}
-function connect(){clearTimeout(state.reconnectTimer);
-  if(state.ws){const old=state.ws;old.onopen=old.onmessage=old.onclose=old.onerror=null;try{old.close()}catch(e){}state.ws=null}
-  setConn('warn',state.phase==='gate'?'Подключение…':'Переподключение…');
-  let ws;try{ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws')}catch(e){scheduleReconnect();return}
-  state.ws=ws;
-  ws.onopen=()=>{state.lastRecv=Date.now();ws.send(JSON.stringify({type:'join',nick:state.nick,token:state.token}))};
-  ws.onmessage=ev=>{state.lastRecv=Date.now();let m;try{m=JSON.parse(ev.data)}catch(e){return}handle(m)};
-  ws.onclose=ev=>{if(state.ws!==ws)return;state.ws=null;
-    const wasJoined=state.joined;state.joined=false;state.typingMap.clear();renderTyping();renderUsers();updateSendState();
-    if(ev.code===4000){state.replaced=true;setConn('err','Сессия в другой вкладке');replacedBanner.hidden=false;updateSendState();return}
-    if(state.intentional){state.intentional=false;return}
-    if(wasJoined)state.lost=true;
-    if(state.phase==='chat')setConn('warn','Связь потеряна · переподключение…');
-    scheduleReconnect()};
-  ws.onerror=()=>{}}
-function handle(m){switch(m.type){
-  case 'joined':{state.attempts=0;state.you=m.you;state.joined=true;state.replaced=false;state.users=m.users||[];
-    replacedBanner.hidden=true;state.busy=false;gateBtnRestore();setConn('ok','В эфире');renderUsers();
-    selfAva.textContent=initials(state.you.nick);selfAva.style.borderColor=state.you.color;selfAva.style.background=nickBg(state.you.nick);selfAva.style.color=state.you.color;
-    selfNick.textContent=state.you.nick;
-    if(state.phase==='gate'){state.phase='chat';hideGate();pushSys(`Соединение установлено — ты в эфире как ${state.you.nick}`,state.you,'in');AudioFX.join()}
-    else if(state.lost){toast('Связь восстановлена 🛰','success');state.lost=false}
-    offlineBanner.hidden=true;updateSendState();scrollBottom(false);taEl.focus();break}
-  case 'join-error':{state.busy=false;gateBtnRestore();AudioFX.error();
-    const msg=m.code==='nick-taken'?'Этот ник уже в эфире — выбери другой':'Ник: 2–24 символа (буквы, цифры, пробел, _ - .)';
-    if(state.phase==='chat'){state.intentional=true;try{state.ws.close()}catch(e){}state.phase='gate';openGate(msg)}
-    else gateError(msg);break}
-  case 'presence':{state.users=m.users||[];renderUsers();
-    if(m.event&&state.phase==='chat'&&(!state.you||m.event.user.id!==state.you.id)){
-      const u=m.event.user;
-      if(m.event.kind==='join'){pushSys(`${u.nick} вышел на связь`,u,'in');AudioFX.join()}
-      else{pushSys(`${u.nick} покинул эфир`,u,'out');AudioFX.leave()}}
-    break}
-  case 'msg':{if(state.seen.has(m.id))return;state.seen.add(m.id);
-    if(state.seen.size>1500){const it=state.seen.values();for(let i=0;i<500;i++)state.seen.delete(it.next().value)}
-    if(state.you&&m.from.id===state.you.id){const e=state.history.find(h=>h.nonce&&h.nonce===m.nonce);
-      if(e){e.id=m.id;e.ts=m.ts;e.status='ok';saveHistory();updateNodeStatus(e);updateStorage()}return}
-    const e={id:m.id,kind:'msg',mine:false,nick:m.from.nick,color:m.from.color,text:m.text,ts:m.ts,status:'ok'};
-    appendLive(e);AudioFX.recv();Stars.streak('in');
-    annEl.textContent='';setTimeout(()=>{annEl.textContent=`${e.nick}: ${e.text.slice(0,80)}`},30);
-    if(document.hidden){state.hiddenUnread++;updateTitle()}break}
-  case 'typing':{if(state.you&&m.id===state.you.id)return;
-    if(m.isTyping)state.typingMap.set(m.id,{nick:m.nick,until:Date.now()+3000});else state.typingMap.delete(m.id);
-    renderTyping();break}
-  case 'error':{if(m.code==='rate'){toast('Слишком часто — сбавь темп 🛰','warn');
-      const e=[...state.history].reverse().find(h=>h.kind==='msg'&&h.mine&&h.status==='sending');
-      if(e){e.status='failed';saveHistory();updateNodeStatus(e)}}
-    else toast('Сервер отклонил сообщение','error');AudioFX.error();break}
-  case 'hb':break}}
+/* отправка */
+function trySend(){
+  const text = ta.value.replace(/\s+$/, '');
+  if (!text) return;
+  if (!S.joined){ toast('Нет связи — дождись переподключения', 'warn'); return }
+  const m = { id: 'local-' + uid(), nonce: uid(), kind: 'msg', mine: true, nick: S.nick, text: text, ts: Date.now(), status: 'sending' };
+  appendLive(m); wsSend({ t: 'msg', text: text, nonce: m.nonce });
+  beep(550, 880); stopTyping();
+  ta.value = ''; autosize(); updSend(); ta.focus();
+}
+function retryMsg(m){
+  if (!S.joined){ toast('Нет связи', 'warn'); return }
+  m.nonce = uid(); m.status = 'sending';
+  const row = feed.querySelector('[data-id="' + m.id + '"]'); if (row) row.dataset.nonce = m.nonce;
+  saveHist(); updateRow(m); wsSend({ t: 'msg', text: m.text, nonce: m.nonce }); beep(550, 880);
+}
+function stopTyping(){ clearTimeout(S.typingT); if (S.typingSent){ S.typingSent = false; wsSend({ t: 'typing', on: false }) } }
+function autosize(){ ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 120) + 'px' }
 
-/* ================= отправка ================= */
-function sendMessage(text){const nonce=uid();
-  const e={id:'local-'+nonce,nonce,kind:'msg',mine:true,nick:state.you.nick,color:state.you.color,text,ts:Date.now(),status:'sending'};
-  appendLive(e);wsSend({type:'msg',text,nonce});AudioFX.send();Stars.streak('out')}
-function trySend(){const text=taEl.value.replace(/\s+$/,'');if(!text)return;
-  if(!state.joined){toast('Нет связи — дождись переподключения','warn');return}
-  sendTypingFalse();sendMessage(text);taEl.value='';autosize();updateCount();updateSendState();taEl.focus()}
-function retrySend(e){if(!state.joined){toast('Нет связи — сообщение не отправлено','warn');return}
-  e.status='sending';const node=feedEl.querySelector(`[data-mid="${e.id}"]`);
-  e.nonce=uid();if(node){node.dataset.nonce=e.nonce;const t=node.querySelector('.tick');if(t)t.replaceWith(tickEl(e))}
-  saveHistory();wsSend({type:'msg',text:e.text,nonce:e.nonce});AudioFX.send();Stars.streak('out')}
-function sendTypingFalse(){clearTimeout(state.typingTimer);if(state.typingSent){state.typingSent=false;wsSend({type:'typing',isTyping:false})}}
-function autosize(){taEl.style.height='auto';taEl.style.height=Math.min(taEl.scrollHeight,140)+'px'}
-function updateCount(){const n=taEl.value.length;countEl.textContent=`${n}/1500`;
-  countEl.className='count'+(n>=1500?' max':n>1350?' warn':'')}
+ta.addEventListener('input', () => {
+  autosize(); updSend();
+  if (S.joined){
+    if (!S.typingSent){ S.typingSent = true; wsSend({ t: 'typing', on: true }) }
+    clearTimeout(S.typingT); S.typingT = setTimeout(stopTyping, 1500);
+  }
+});
+ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); trySend() } });
+send.addEventListener('click', trySend);
+feed.addEventListener('click', e => {
+  const st = e.target.closest('.st.failed');
+  if (st){ const row = st.closest('.row'); const m = S.hist.find(x => x.id === row.dataset.id); if (m) retryMsg(m) }
+});
+feed.addEventListener('scroll', () => { if (nearBottom()){ jump.hidden = true; S.unread = 0 } });
+jump.addEventListener('click', () => { toBottom(true); jump.hidden = true; S.unread = 0 });
 
-/* ================= действия с сообщениями ================= */
-function copyText(text){const ok=()=>toast('Скопировано ✅','success');
-  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(ok).catch(()=>fallbackCopy(text,ok));
-  else fallbackCopy(text,ok)}
-function fallbackCopy(text,ok){const t=el('textarea');t.value=text;t.style.position='fixed';t.style.opacity='0';
-  document.body.append(t);t.select();try{document.execCommand('copy');ok()}catch(e){toast('Не удалось скопировать','error')}t.remove()}
-function deleteLocal(e){const idx=state.history.indexOf(e);if(idx<0)return;
-  state.history.splice(idx,1);saveHistory();renderAll();applySearch();AudioFX.click();
-  toast('Сообщение удалено у тебя','info',{duration:7000,action:{label:'Отменить',fn(){
-    state.history.splice(Math.min(idx,state.history.length),0,e);saveHistory();renderAll();applySearch()}}})}
-feedEl.addEventListener('click',ev=>{
-  const actBtn=ev.target.closest('[data-act]');
-  if(actBtn){const msgEl=actBtn.closest('.msg');const e=state.history.find(h=>h.id===(msgEl&&msgEl.dataset.mid));if(!e)return;
-    const act=actBtn.dataset.act;
-    if(act==='copy')copyText(e.text);else if(act==='del')deleteLocal(e);else if(act==='retry')retrySend(e);return}
-  if(ev.target.closest('a'))return;
-  const b=ev.target.closest('.bubble');
-  if(b){const m=b.closest('.msg');const on=m.classList.contains('show-tools');
-    feedEl.querySelectorAll('.show-tools').forEach(x=>x.classList.remove('show-tools'));
-    if(!on)m.classList.add('show-tools')}});
-feedEl.addEventListener('scroll',()=>{if(isNearBottom())jumpHide()});
-jumpEl.addEventListener('click',()=>{scrollBottom(true);jumpHide()});
-greetBtn.addEventListener('click',()=>{if(!state.joined){toast('Нет связи','warn');return}sendMessage('Всем привет! 👋')});
+/* вход (без form — страница никогда не перезагружается) */
+function gateAva(){
+  const n = nickInput.value.trim(); cnt.textContent = n.length + '/24';
+  if (n){ gav.textContent = n[0].toUpperCase(); gav.style.color = color(n); gav.style.borderColor = color(n) }
+  else { gav.textContent = '?'; gav.style.color = ''; gav.style.borderColor = '' }
+}
+function gateBtnRestore(){ S.busy = false; joinBtn.disabled = false; joinBtn.textContent = 'Выйти на связь' }
+function doJoin(){
+  if (S.busy) return;
+  const n = nickInput.value.trim().replace(/\s+/g, ' ');
+  if (!NICK_RE.test(n)){ gerr.textContent = 'Ник: 2–24 символа (буквы, цифры, _ - . пробел)'; nickInput.focus(); return }
+  S.nick = n; lsSet('hc.nick', n); gerr.textContent = '';
+  S.busy = true; joinBtn.disabled = true; joinBtn.textContent = 'Подключение…';
+  S.intentional = false; S.replaced = false; S.tries = 0;
+  beep(600, 600); connect();
+}
+function openGate(err){
+  app.hidden = true; gate.hidden = false; gate.classList.remove('hide');
+  gateBtnRestore(); gerr.textContent = err || ''; nickInput.value = S.nick; gateAva();
+  setStatus('', 'Ожидание'); setTimeout(() => nickInput.focus(), 100);
+}
+joinBtn.addEventListener('click', doJoin);
+nickInput.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); doJoin() } });
+nickInput.addEventListener('input', () => { gerr.textContent = ''; gateAva() });
 
-/* ================= очистка истории ================= */
-function clearDisarm(){state.clearArm=false;clearTimeout(state.clearArmTimer);clearBtn.classList.remove('arm');clearText.textContent='Очистить историю'}
-clearBtn.addEventListener('click',()=>{AudioFX.click();
-  if(!state.clearArm){state.clearArm=true;clearBtn.classList.add('arm');clearText.textContent='Точно очистить?';
-    state.clearArmTimer=setTimeout(clearDisarm,3000);return}
-  clearDisarm();
-  if(!state.history.length){toast('История и так пуста','info');return}
-  state.clearSnapshot=state.history.slice();state.history=[];saveHistory();renderAll();applySearch();
-  toast('История очищена','warn',{duration:8000,action:{label:'Отменить',fn(){
-    if(state.clearSnapshot){state.history=state.clearSnapshot;state.clearSnapshot=null;saveHistory();renderAll();applySearch();toast('История восстановлена','success')}}})});
+/* панель */
+usersBtn.addEventListener('click', () => { panel.hidden = !panel.hidden });
+document.addEventListener('click', e => { if (!panel.hidden && !panel.contains(e.target) && !usersBtn.contains(e.target)) panel.hidden = true });
+nickBtn.addEventListener('click', () => {
+  panel.hidden = true; clearTimeout(S.timer);
+  S.phase = 'gate';
+  if (S.ws){ S.intentional = true; try { S.ws.close() } catch (e) {} }
+  S.joined = false; S.users = []; renderUsers(); openGate();
+});
+let armT = null;
+function disarm(){ clearTimeout(armT); clearBtn.classList.remove('arm'); clearBtn.textContent = 'Очистить историю' }
+clearBtn.addEventListener('click', () => {
+  if (!clearBtn.classList.contains('arm')){ clearBtn.classList.add('arm'); clearBtn.textContent = 'Точно очистить?'; armT = setTimeout(disarm, 3000); return }
+  disarm(); S.hist = []; saveHist(); renderAll(); panel.hidden = true; toast('История очищена');
+});
 
-/* ================= шлюз ================= */
-function updateGateAva(){const n=nickInput.value.trim();gateCount.textContent=`${n.length}/24`;
-  if(n){gateAva.textContent=initials(n);const c=nickColor(n);gateAva.style.borderColor=c;gateAva.style.background=nickBg(n);gateAva.style.color=c}
-  else{gateAva.textContent='?';gateAva.style.borderColor='';gateAva.style.background='';gateAva.style.color=''}}
-function gateError(msg){gateErr.textContent=msg;gateCard.classList.remove('shake');void gateCard.offsetWidth;gateCard.classList.add('shake');nickInput.focus()}
-function gateBtnRestore(){state.busy=false;gateBtn.disabled=false;gateBtn.classList.remove('loading');gateBtnText.textContent='Выйти на связь'}
-function hideGate(){gateEl.classList.add('hide');appEl.hidden=false;
-  requestAnimationFrame(()=>{appEl.classList.add('enter');scrollBottom(false);taEl.focus()});
-  setTimeout(()=>appEl.classList.remove('enter'),1000)}
-function openGate(err){appEl.hidden=true;gateEl.classList.remove('hide');gateBtnRestore();
-  gateErr.textContent=err||'';nickInput.value=state.nick;updateGateAva();
-  if(err)gateCard.classList.add('shake');setTimeout(()=>{nickInput.focus();nickInput.select()},80);
-  setConn('idle','Ожидание входа')}
-nickInput.addEventListener('input',()=>{gateErr.textContent='';updateGateAva()});
-gateEl.addEventListener('submit',ev=>{ev.preventDefault();if(state.busy)return;
-  const nick=nickInput.value.trim().replace(/\s+/g,' ');
-  if(!NICK_RE.test(nick)){gateError('Ник: 2–24 символа (буквы, цифры, пробел, _ - .)');AudioFX.error();return}
-  state.nick=nick;LS.set('orbita.nick',nick);
-  state.busy=true;gateBtn.disabled=true;gateBtn.classList.add('loading');gateBtnText.textContent='Подключение…';
-  AudioFX.ensure();AudioFX.click();state.intentional=false;state.replaced=false;state.attempts=0;connect()});
-nickChangeBtn.addEventListener('click',()=>{AudioFX.click();state.intentional=true;state.phase='gate';
-  try{if(state.ws)state.ws.close(1000,'nick-change')}catch(e){}
-  state.joined=false;state.users=[];renderUsers();openGate()});
-reclaimBtn.addEventListener('click',()=>{state.replaced=false;replacedBanner.hidden=true;state.attempts=0;updateSendState();connect()});
+/* звук и фуллскрин (кнопка в правом верхнем углу) */
+soundBtn.addEventListener('click', () => {
+  S.sound = !S.sound; lsSet('hc.sound', S.sound ? '1' : '0');
+  soundBtn.textContent = S.sound ? '🔊' : '🔇';
+  if (S.sound) beep(700, 700);
+  toast(S.sound ? 'Звук включён 🔊' : 'Звук выключен 🔇');
+});
+function syncFs(){ fsBtn.classList.toggle('on', !!document.fullscreenElement) }
+fsBtn.addEventListener('click', () => {
+  if (!document.fullscreenElement){
+    const r = document.documentElement;
+    if (r.requestFullscreen) r.requestFullscreen().catch(() => toast('Браузер не дал открыть полный экран', 'warn'));
+    else toast('Этот браузер не поддерживает фуллскрин', 'warn');
+  } else document.exitFullscreen();
+});
+document.addEventListener('fullscreenchange', syncFs);
 
-/* ================= композер ================= */
-taEl.addEventListener('input',()=>{autosize();updateCount();updateSendState();
-  if(state.joined){if(!state.typingSent){state.typingSent=true;wsSend({type:'typing',isTyping:true})}
-    clearTimeout(state.typingTimer);state.typingTimer=setTimeout(sendTypingFalse,1500)}});
-taEl.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();trySend()}});
-sendBtn.addEventListener('click',trySend);
+/* жизненный цикл */
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden){ S.hid = 0; document.title = TITLE; if (S.phase === 'chat' && !S.joined && !S.replaced) connect() }
+});
+window.addEventListener('focus', () => { S.hid = 0; document.title = TITLE });
+window.addEventListener('online', () => { if (S.phase === 'chat' && !S.joined && !S.replaced) connect() });
+setInterval(renderTyping, 1000);
+setInterval(() => { if (S.joined && Date.now() - S.last > 65000){ try { S.ws.close() } catch (e) {} } }, 10000);
 
-/* ================= эмодзи ================= */
-const EMOJI=['😀','😄','😂','🤣','😊','😍','😘','😎','🤔','🙃','😉','🥳','😢','😭','😡','🤯','😴','🤝','👍','👎','👏','🙏','💪','👋','✌️','🤞','👀','🔥','✨','⚡','💥','🌙','🛰️','🚀','🌌','💜','💙','❤️','💔','🎉','🎁','🍕','☕','🍺','🎮','🎧','📡','💾'];
-EMOJI.forEach(em=>{const b=el('button');b.type='button';b.textContent=em;b.title=em;
-  b.addEventListener('click',()=>{const s=taEl.selectionStart||0,e2=taEl.selectionEnd||0;
-    taEl.value=(taEl.value.slice(0,s)+em+taEl.value.slice(e2)).slice(0,1500);
-    const pos=Math.min(s+em.length,1500);taEl.selectionStart=taEl.selectionEnd=pos;
-    taEl.focus();autosize();updateCount();updateSendState();AudioFX.click()});
-  emojiPanel.append(b)});
-function toggleEmoji(show){const on=typeof show==='boolean'?show:emojiPanel.hidden;
-  emojiPanel.hidden=!on;emojiBtn.setAttribute('aria-expanded',String(on));if(on)AudioFX.click()}
-emojiBtn.addEventListener('click',e=>{e.stopPropagation();toggleEmoji()});
-document.addEventListener('click',e=>{if(!emojiPanel.hidden&&!emojiPanel.contains(e.target)&&!emojiBtn.contains(e.target))toggleEmoji(false)});
-
-/* ================= звук / фуллскрин / сайдбар ================= */
-function syncSoundBtn(){soundBtn.classList.toggle('on',!AudioFX.enabled);soundBtn.setAttribute('aria-pressed',String(AudioFX.enabled));
-  soundBtn.title=AudioFX.enabled?'Звук включён — выключить':'Звук выключен — включить'}
-soundBtn.addEventListener('click',()=>{AudioFX.setEnabled(!AudioFX.enabled);syncSoundBtn();if(AudioFX.enabled)AudioFX.click();
-  toast(AudioFX.enabled?'Звук включён 🔊':'Звук выключен 🔇','info',{duration:2000})});
-const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
-function syncFsBtn(){const on=!!fsEl();fsBtn.classList.toggle('on',on);fsBtn.title=on?'Выйти из полного экрана':'На весь экран'}
-fsBtn.addEventListener('click',async()=>{AudioFX.click();
-  if(!fsEl()){const root=document.documentElement;const rq=root.requestFullscreen||root.webkitRequestFullscreen;
-    if(!rq){toast('Браузер не поддерживает полноэкранный режим','warn');return}
-    try{await rq.call(root)}catch(e){toast('Не удалось открыть полный экран','error')}}
-  else{const ex=document.exitFullscreen||document.webkitExitFullscreen;if(ex)ex.call(document)}});
-document.addEventListener('fullscreenchange',syncFsBtn);
-document.addEventListener('webkitfullscreenchange',syncFsBtn);
-function closeSide(){sideEl.classList.remove('open');scrimEl.classList.remove('show')}
-usersChip.addEventListener('click',()=>{AudioFX.click();
-  if(innerWidth<=880){const on=!sideEl.classList.contains('open');sideEl.classList.toggle('open',on);scrimEl.classList.toggle('show',on)}
-  else{sideEl.classList.remove('flash');void sideEl.offsetWidth;sideEl.classList.add('flash')}});
-scrimEl.addEventListener('click',closeSide);
-document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'){toggleEmoji(false);closeSide()}
-  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&state.phase==='chat'){e.preventDefault();
-    if(innerWidth<=880){sideEl.classList.add('open');scrimEl.classList.add('show')}searchInput.focus()}});
-addEventListener('resize',()=>{if(innerWidth>880)closeSide()});
-
-/* ================= жизненный цикл вкладки ================= */
-document.addEventListener('visibilitychange',()=>{
-  if(document.hidden)Stars.pause();
-  else{Stars.start();state.hiddenUnread=0;updateTitle();
-    if(!state.joined&&state.phase==='chat'&&!state.replaced)connect()}});
-addEventListener('focus',()=>{state.hiddenUnread=0;updateTitle()});
-addEventListener('online',()=>{if(!state.joined&&state.phase==='chat'&&!state.replaced)connect()});
-addEventListener('offline',()=>{if(state.phase==='chat')setConn('err','Нет сети')});
-addEventListener('storage',e=>{if(e.key===HIST_KEY&&state.phase==='chat'){state.history=loadHistory();renderAll();applySearch()}});
-setInterval(()=>{let changed=false;const now=Date.now();
-  for(const[k,v]of state.typingMap)if(v.until<now){state.typingMap.delete(k);changed=true}
-  if(changed)renderTyping()},1000);
-setInterval(()=>{if(state.joined&&Date.now()-state.lastRecv>65000){try{state.ws.close()}catch(e){}}},10000);
-
-/* ================= старт ================= */
-Stars.init();
-renderAll();renderUsers();updateStorage();syncSoundBtn();syncFsBtn();updateCount();
-nickInput.value=state.nick;updateGateAva();setConn('idle','Ожидание входа');
-setTimeout(()=>nickInput.focus(),150);
-if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{if(state.phase==='chat')scrollBottom(false)});
-updateTitle();
+/* старт */
+nickInput.value = S.nick; gateAva(); renderAll(); renderUsers();
+soundBtn.textContent = S.sound ? '🔊' : '🔇';
+setStatus('', 'Ожидание'); document.title = TITLE;
+setTimeout(() => nickInput.focus(), 150);
+console.log('ОРБИТА v2.0 loaded');
 </script>
 </body>
 </html>
