@@ -1,4 +1,4 @@
-/* Helm7Caht v5.1 */
+/* Helm7Caht v6.0 */
 'use strict';
 const http=require('http'),fs=require('fs'),path=require('path'),nodeCrypto=require('crypto');
 const {WebSocketServer}=require('ws');
@@ -8,6 +8,8 @@ const STATE_FILE=path.join(__dirname,'state.json');
 const NICK_RE=/^[A-Za-zА-Яа-яЁё0-9_\-. ]{2,24}$/;
 const UNAME_RE=/^[A-Za-z0-9_]{3,20}$/;
 const MAX=1500,QCAP=300,TAIL=5;
+const UNIT={s:1000,m:60000,h:3600000,d:86400000,w:604800000,y:31536000000};
+const ADMIN_UN='helm77zx';
 
 function makeHC(rand){
  const te=new TextEncoder(),td=new TextDecoder();
@@ -159,9 +161,11 @@ function makeHC(rand){
 }
 const HC=makeHC(n=>new Uint8Array(nodeCrypto.randomBytes(n)));
 
-let state={users:{},usernames:{},profiles:{},channels:{},dms:{},accounts:{},byToken:{},dmTail:{}};
+let state={users:{},usernames:{},profiles:{},channels:{},dms:{},accounts:{},byToken:{},dmTail:{},restrictions:{}};
 try{const s=JSON.parse(fs.readFileSync(STATE_FILE,'utf8'));if(s&&typeof s==='object')state=Object.assign(state,s)}catch(e){}
-for(const[h,a]of Object.entries(state.accounts)){if(a.pub&&typeof a.pub!=='string'){delete state.accounts[h];if(state.byToken[a.token]===h)delete state.byToken[a.token]}}
+if(!state.restrictions)state.restrictions={};
+for(const[h,a]of Object.entries(state.accounts)){if(a.pub&&typeof a.pub!=='string'){delete state.accounts[h];if(state.byToken[a.token]===h)delete state.byToken[a.token]}if(!a.invites)a.invites=[]}
+for(const c of Object.values(state.channels)){if(!c.kind)c.kind='channel';if(!Array.isArray(c.pending))c.pending=[];if(typeof c.approval!=='boolean')c.approval=false}
 let saveT=null;
 function save(){clearTimeout(saveT);saveT=setTimeout(saveNow,400)}
 function saveNow(){clearTimeout(saveT);try{fs.writeFileSync(STATE_FILE,JSON.stringify(state))}catch(e){log('save error:',e.message)}}
@@ -174,33 +178,61 @@ const dmIdFor=(a,b)=>nodeCrypto.createHash('sha1').update([a,b].sort().join('|')
 const peerOf=(d,t)=>d.tokens[0]===t?d.tokens[1]:d.tokens[0];
 const handleOf=a=>((a.username||a.nick)||'').toLowerCase();
 const accByToken=t=>state.accounts[state.byToken[t]]||null;
+const kindOf=ch=>ch.kind||'channel';
 function hashPw(pw,salt){return nodeCrypto.scryptSync(pw,Buffer.from(salt,'hex'),64).toString('hex')}
 function verifyPw(pw,acc){try{return nodeCrypto.timingSafeEqual(Buffer.from(hashPw(pw,acc.salt),'hex'),Buffer.from(acc.hash,'hex'))}catch(e){return false}}
+function tokenByHandle(h){h=String(h||'').toLowerCase().replace(/^@/,'');for(const a of Object.values(state.accounts)){if((a.username||'').toLowerCase()===h||a.nick.toLowerCase()===h)return a.token}return null}
 
 function send(ws,o){if(!ws||ws.readyState!==1)return;const c=clients.get(ws);if(c&&c.key){const p=HC.seal(c.key,o);ws.send(JSON.stringify({e:1,i:p.i,c:p.c}))}else ws.send(JSON.stringify(o))}
 function recv(c,d){if(!c.key)return d;if(!d.e)return null;try{return HC.open(c.key,d)}catch(e){return null}}
 const bcast=(o,except)=>{for(const[ws,c]of clients)if(ws!==except&&c.nick)send(ws,o)};
 const event=(kind,nick)=>bcast({t:'event',kind,nick});
 
+function chatTokens(chat){
+ if(chat==='orb')return[...tokenWs.keys()];
+ if(chat.indexOf('dm:')===0){const d=state.dms[chat.slice(3)];return d?d.tokens:[]}
+ if(chat.indexOf('ch:')===0){const c=state.channels[chat.slice(3)];return c?c.subs:[]}
+ return[];
+}
+function restrAt(chat,token){const r=(state.restrictions[chat]||{})[token];return r&&r.until>Date.now()?r:null}
+function restrFor(token){const out={};for(const chat in state.restrictions){const r=restrAt(chat,token);if(r)out[chat]=r}return out}
+function notifyRestr(chat,token){const ws=tokenWs.get(token);if(ws)send(ws,{t:'restr',chat,r:restrAt(chat,token)})}
+function deliver(chat,frame,exceptToken){
+ for(const t of chatTokens(chat)){
+  if(t===exceptToken)continue;
+  const r=restrAt(chat,t);if(r&&r.type==='ban')continue;
+  const ws=tokenWs.get(t);if(ws)send(ws,frame);
+ }
+}
+
 function usersFor(vt){const out=[];for(const c of clients.values())if(c.nick){const id=dmIdFor(vt,c.token);const a=accByToken(c.token);out.push({id:c.id,nick:c.nick,username:c.username||'',avatar:(a&&a.avatar)||'',desc:(a&&a.desc)||'',pub:(a&&a.pub)||null,dm:state.dms[id]?id:null})}return out}
 function dmsFor(t){return Object.values(state.dms).filter(d=>d.tokens.includes(t)).map(d=>{const pt=peerOf(d,t);const pa=accByToken(pt);return{id:d.id,peerNick:(pa&&pa.nick)||state.users[pt]||'?',peerUsername:(pa&&pa.username)||'',peerAvatar:(pa&&pa.avatar)||'',peerDesc:(pa&&pa.desc)||'',peerPub:(pa&&pa.pub)||null,peerOnline:tokenWs.has(pt)}})}
-function channelsFor(t){return Object.values(state.channels).map(ch=>({id:ch.id,name:ch.name,ownerNick:(accByToken(ch.owner)||{}).nick||state.users[ch.owner]||'?',subs:ch.subs.length,sub:ch.subs.includes(t),mine:ch.owner===t}))}
-function syncOne(ws){const c=clients.get(ws);if(!c||!c.nick)return;send(ws,{t:'sync',users:usersFor(c.token),dms:dmsFor(c.token),channels:channelsFor(c.token)})}
+function channelsFor(t){return Object.values(state.channels).map(ch=>{
+ const mine=ch.owner===t;
+ const o={id:ch.id,name:ch.name,kind:kindOf(ch),ownerNick:(accByToken(ch.owner)||{}).nick||state.users[ch.owner]||'?',subs:ch.subs.length,sub:ch.subs.includes(t),mine,approval:!!ch.approval,pendingN:(ch.pending||[]).length};
+ if(mine){
+  o.pending=(ch.pending||[]).map(pt=>{const a=accByToken(pt);return{handle:a?handleOf(a):pt,nick:(a&&a.nick)||'?',username:(a&&a.username)||''}});
+  o.members=ch.subs.map(pt=>{const a=accByToken(pt);return{handle:a?handleOf(a):pt,nick:(a&&a.nick)||'?',username:(a&&a.username)||'',online:tokenWs.has(pt),owner:pt===ch.owner}});
+ }
+ return o;
+})}
+function syncOne(ws){const c=clients.get(ws);if(!c||!c.nick)return;send(ws,{t:'sync',users:usersFor(c.token),dms:dmsFor(c.token),channels:channelsFor(c.token),restr:restrFor(c.token)})}
 function syncAll(){for(const ws of clients.keys())syncOne(ws)}
 function tailPush(chat,frame){let a=state.dmTail[chat];if(!a){a=[];state.dmTail[chat]=a}a.push(frame);while(a.length>TAIL)a.shift();save()}
+function directory(){return Object.values(state.accounts).map(a=>({handle:handleOf(a),nick:a.nick,username:a.username||'',avatar:a.avatar||'',desc:a.desc||'',online:tokenWs.has(a.token),admin:(a.username||'').toLowerCase()===ADMIN_UN}))}
 
 function drop(ws){const c=clients.get(ws);if(!c)return;clients.delete(ws);if(!c.nick)return;if(tokenWs.get(c.token)===ws)tokenWs.delete(c.token);bcast({t:'typing',chat:'orb',nick:c.nick,on:false});const prev=leaves.get(c.token);if(prev)clearTimeout(prev.timer);const nick=c.nick,token=c.token;const timer=setTimeout(()=>{leaves.delete(token);event('leave',nick)},6000);leaves.set(c.token,{timer,nick})}
 
 const server=http.createServer((req,res)=>{const url=(req.url||'/').split('?')[0];
 if(url==='/'||url==='/index.html'){fs.readFile(INDEX,(err,data)=>{if(err){res.writeHead(500,{'Content-Type':'text/plain; charset=utf-8'});res.end('index.html не найден');return}res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});res.end(data)});return}
-if(url==='/healthz'){let q=0;for(const a of queue.values())q+=a.length;res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify({ok:true,v:'5.1',online:tokenWs.size,accounts:Object.keys(state.accounts).length,dms:Object.keys(state.dms).length,queued:q,uptime:Math.round(process.uptime())}));return}
+if(url==='/healthz'){let q=0;for(const a of queue.values())q+=a.length;res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify({ok:true,v:'6.0',online:tokenWs.size,accounts:Object.keys(state.accounts).length,channels:Object.values(state.channels).filter(c=>kindOf(c)==='channel').length,groups:Object.values(state.channels).filter(c=>kindOf(c)==='group').length,dms:Object.keys(state.dms).length,queued:q,uptime:Math.round(process.uptime())}));return}
 if(url==='/favicon.ico'){res.writeHead(204);res.end();return}
 res.writeHead(404,{'Content-Type':'text/plain; charset=utf-8'});res.end('404')});
 
 const wss=new WebSocketServer({server,path:'/ws',maxPayload:64*1024});
 wss.on('connection',ws=>{
 const pair=HC.gen();
-clients.set(ws,{nick:null,username:null,id:null,token:null,alive:true,buckets:10,refill:Date.now(),pair,key:null});
+clients.set(ws,{nick:null,username:null,id:null,token:null,admin:false,alive:true,buckets:10,refill:Date.now(),pair,key:null});
 send(ws,{t:'hello',pk:HC.b64(pair.pk)});
 ws.on('pong',()=>{const c=clients.get(ws);if(c)c.alive=true});
 ws.on('error',()=>{});
@@ -221,7 +253,7 @@ if(state.byToken[token]){send(ws,{t:'err',code:'already-setup'});return}
 const handle=(username||nick).toLowerCase();
 if(state.accounts[handle]){send(ws,{t:'err',code:'handle-taken'});return}
 const salt=nodeCrypto.randomBytes(16).toString('hex');
-const acc={hash:hashPw(pw,salt),salt,token,nick,username,avatar:typeof d.avatar==='string'?d.avatar.slice(0,8):'',desc:typeof d.desc==='string'?d.desc.slice(0,140):'',pub:d.pub,priv:d.priv,created:Date.now()};
+const acc={hash:hashPw(pw,salt),salt,token,nick,username,avatar:typeof d.avatar==='string'?d.avatar.slice(0,8):'',desc:typeof d.desc==='string'?d.desc.slice(0,140):'',pub:d.pub,priv:d.priv,invites:[],created:Date.now()};
 state.accounts[handle]=acc;state.byToken[token]=handle;delete state.users[token];save();
 log('account: '+handle);
 doJoin(ws,c,acc,token,nick,username);return}
@@ -244,6 +276,48 @@ send(ws,{t:'setup-required',legacy,havePw:pw.length>=4});return}
 
 if(!c.nick)return;
 function rate(){const now=Date.now();c.buckets=Math.min(10,c.buckets+(now-c.refill)/700);c.refill=now;if(c.buckets<1){send(ws,{t:'err',code:'rate'});return false}c.buckets-=1;return true}
+function blocked(chat){const r=restrAt(chat,c.token);if(r){send(ws,{t:'err',code:r.type==='ban'?'banned':'muted',chat,until:r.until,reason:r.reason||''});return true}return false}
+
+if(d.t==='dir'){send(ws,{t:'dir',list:directory()});return}
+
+if(d.t==='cmd'){
+if(!c.admin){send(ws,{t:'cmd-err',text:'Команды недоступны'});return}
+const chat=typeof d.chat==='string'?d.chat:'orb';
+const raw=typeof d.cmd==='string'?d.cmd.trim():'';
+const m=raw.match(/^\/(ban|fik|unban|unfik)\b\s*([\s\S]*)$/i);
+if(!m){send(ws,{t:'cmd-err',text:'Команды: /ban 1h "причина" · /fik 30m "причина" · /unban · /unfik'});return}
+const cmd=m[1].toLowerCase();let rest=(m[2]||'').trim();
+let target=null;
+const tm=rest.match(/^@([A-Za-z0-9_]+)\s*/);
+if(tm){target=tm[1].toLowerCase();rest=rest.slice(tm[0].length).trim()}
+let ms=0;
+if(cmd==='ban'||cmd==='fik'){
+ const dm=rest.match(/^((?:\d+[smhdwy])+)\b\s*/i);
+ if(!dm){send(ws,{t:'cmd-err',text:'Укажи время: 30s · 10m · 1h · 2d · 1w · 1y (можно 1h30m)'});return}
+ for(const p of dm[1].matchAll(/(\d+)([smhdwy])/gi))ms+=parseInt(p[1],10)*UNIT[p[2].toLowerCase()];
+ rest=rest.slice(dm[0].length).trim();
+ if(!ms||ms>10*UNIT.y){send(ws,{t:'cmd-err',text:'Время от 1s до 10y'});return}
+}
+let reason=rest.trim();
+if((reason[0]==='"'&&reason.endsWith('"'))||(reason[0]==='«'&&reason.endsWith('»'))||(reason[0]==="'"&&reason.endsWith("'")))reason=reason.slice(1,-1).trim();
+let tt=target?tokenByHandle(target):null;
+if(!tt&&chat.indexOf('dm:')===0){const pr=state.dms[chat.slice(3)];if(pr&&pr.tokens.includes(c.token))tt=peerOf(pr,c.token)}
+if(!tt){send(ws,{t:'cmd-err',text:target?'Не нашёл @'+target:'Укажи @юзер (в ЛС можно без него)'});return}
+if(tt===c.token){send(ws,{t:'cmd-err',text:'Нельзя применить к себе'});return}
+const ta=accByToken(tt);
+if(ta&&(ta.username||'').toLowerCase()===ADMIN_UN){send(ws,{t:'cmd-err',text:'Этот аккаунт защищён'});return}
+const label=ta?('@'+(ta.username||ta.nick)):'пользователь';
+state.restrictions[chat]=state.restrictions[chat]||{};
+if(cmd==='unban'||cmd==='unfik'){
+ const cur=state.restrictions[chat][tt];
+ if(!cur||(cmd==='unban'&&cur.type!=='ban')||(cmd==='unfik'&&cur.type!=='fik')){send(ws,{t:'cmd-err',text:'Нет активного '+(cmd==='unban'?'бана':'мута')});return}
+ delete state.restrictions[chat][tt];save();notifyRestr(chat,tt);
+ send(ws,{t:'cmd-ok',text:(cmd==='unban'?'Бан снят':'Мут снят')+' · '+label});return}
+state.restrictions[chat][tt]={type:cmd,until:Date.now()+ms,reason,by:c.nick};
+save();notifyRestr(chat,tt);
+send(ws,{t:'cmd-ok',text:(cmd==='ban'?'Бан':'Мут')+' · '+label+' · '+fmtMs(ms)+(reason?' · «'+reason+'»':'')});
+log('cmd '+cmd+' '+label+' '+fmtMs(ms)+' in '+chat);
+return}
 
 if(d.t==='profile'){
 const acc=accByToken(c.token);if(!acc)return;
@@ -254,11 +328,12 @@ const nh=(username||nick).toLowerCase(),oh=handleOf(acc);
 if(nh!==oh&&state.accounts[nh]){send(ws,{t:'err',code:'handle-taken'});return}
 acc.nick=nick;acc.username=username;acc.avatar=typeof d.avatar==='string'?d.avatar.slice(0,8):'';acc.desc=typeof d.desc==='string'?d.desc.slice(0,140):'';
 if(nh!==oh){delete state.accounts[oh];state.accounts[nh]=acc;state.byToken[c.token]=nh}
-c.nick=nick;c.username=username;save();syncAll();
-send(ws,{t:'profile-ok',you:{id:c.id,nick,username,avatar:acc.avatar,desc:acc.desc}});return}
+c.nick=nick;c.username=username;c.admin=(username||'').toLowerCase()===ADMIN_UN;save();syncAll();
+send(ws,{t:'profile-ok',you:{id:c.id,nick,username,avatar:acc.avatar,desc:acc.desc,admin:c.admin}});return}
 
 if(d.t==='msg'){
 const chat=typeof d.chat==='string'?d.chat:'';
+if(blocked(chat))return;
 const hasEnc=d.enc&&typeof d.enc.i==='string'&&typeof d.enc.c==='string';
 const text=typeof d.text==='string'?d.text.replace(/\s+$/,''):'';
 if(!hasEnc&&(!text||text.length>MAX)){send(ws,{t:'err',code:'bad-text'});return}
@@ -267,11 +342,12 @@ if(!rate())return;
 const acc=accByToken(c.token)||{};
 const base={t:'msg',id:uid(8),nonce:typeof d.nonce==='string'?d.nonce.slice(0,40):null,from:{id:c.id,nick:c.nick,username:c.username||'',avatar:acc.avatar||'',pub:acc.pub||null},ts:Date.now(),chat};
 if(hasEnc)base.enc=d.enc;else base.text=text;
-bcast({t:'typing',chat,nick:c.nick,on:false});
+deliver(chat,{t:'typing',chat,nick:c.nick,on:false},c.token);
 route(base,chat,c.token,true);return}
 
 if(d.t==='msg-edit'){
 const chat=typeof d.chat==='string'?d.chat:'';const id=typeof d.id==='string'?d.id:'';
+if(blocked(chat))return;
 const hasEnc=d.enc&&d.enc.i&&d.enc.c;const text=typeof d.text==='string'?d.text.replace(/\s+$/,''):'';
 if(!id||(!hasEnc&&(!text||text.length>MAX))){send(ws,{t:'err',code:'bad-edit'});return}
 if(!rate())return;
@@ -294,11 +370,8 @@ route({t:'react',id,nonce:typeof d.nonce==='string'?d.nonce:null,emoji,on:!!d.on
 
 if(d.t==='typing'){
 const chat=typeof d.chat==='string'?d.chat:'orb';
-const m={t:'typing',chat,nick:c.nick,on:!!d.on};
-if(chat==='orb'){bcast(m,ws);return}
-if(chat.indexOf('dm:')===0){const pr=state.dms[chat.slice(3)];if(pr&&pr.tokens.includes(c.token)){const pw=tokenWs.get(peerOf(pr,c.token));if(pw)send(pw,m)}return}
-if(chat.indexOf('ch:')===0){const ch=state.channels[chat.slice(3)];if(ch&&ch.owner===c.token)for(const st of ch.subs){if(st!==c.token){const sw=tokenWs.get(st);if(sw)send(sw,m)}}}
-return}
+if(restrAt(chat,c.token))return;
+deliver(chat,{t:'typing',chat,nick:c.nick,on:!!d.on},c.token);return}
 
 if(d.t==='dm-req'){
 const to=typeof d.to==='string'?d.to:'';let tws=null,tc=null;
@@ -322,49 +395,121 @@ syncAll();return}
 
 if(d.t==='ch-new'){
 const name=typeof d.name==='string'?d.name.trim().replace(/\s+/g,' '):'';
+const kind=d.kind==='group'?'group':'channel';
 if(name.length<2||name.length>32){send(ws,{t:'err',code:'bad-name'});return}
-if(Object.values(state.channels).some(x=>x.name.toLowerCase()===name.toLowerCase())){send(ws,{t:'err',code:'ch-taken'});return}
-const id=uid(5);state.channels[id]={id,name,owner:c.token,subs:[c.token],created:Date.now()};
+if(Object.values(state.channels).some(x=>x.name.toLowerCase()===name.toLowerCase()&&kindOf(x)===kind)){send(ws,{t:'err',code:'ch-taken'});return}
+const id=uid(5);state.channels[id]={id,name,kind,owner:c.token,subs:[c.token],pending:[],approval:false,created:Date.now()};
 save();syncAll();send(ws,{t:'ch-open',id});return}
-if(d.t==='ch-sub'){const ch=state.channels[d.id];if(!ch)return;if(!ch.subs.includes(c.token)){ch.subs.push(c.token);save()}syncAll();send(ws,{t:'ch-open',id:ch.id});return}
-if(d.t==='ch-unsub'){const ch=state.channels[d.id];if(!ch)return;if(ch.owner===c.token){send(ws,{t:'err',code:'owner-cant-unsub'});return}ch.subs=ch.subs.filter(x=>x!==c.token);save();syncAll();return}
-if(d.t==='ch-del'){const ch=state.channels[d.id];if(!ch||ch.owner!==c.token)return;delete state.channels[d.id];save();bcast({t:'ch-removed',id:d.id,name:ch.name});syncAll();return}
+if(d.t==='ch-sub'){
+const ch=state.channels[d.id];if(!ch)return;
+if(ch.subs.includes(c.token)){send(ws,{t:'ch-open',id:ch.id});return}
+if(ch.approval){
+ if(!ch.pending.includes(c.token)){ch.pending.push(c.token);save();
+  const ow=tokenWs.get(ch.owner);if(ow)send(ow,{t:'ch-pending',id:ch.id,name:ch.name,nick:c.nick,username:c.username||''});
+  syncAll()}
+ send(ws,{t:'ch-pending-ack',name:ch.name});return}
+ch.subs.push(c.token);save();syncAll();send(ws,{t:'ch-open',id:ch.id});return}
+if(d.t==='ch-unsub'){
+const ch=state.channels[d.id];if(!ch)return;
+if(ch.owner===c.token){send(ws,{t:'err',code:'owner-cant-unsub'});return}
+ch.subs=ch.subs.filter(x=>x!==c.token);ch.pending=ch.pending.filter(x=>x!==c.token);save();syncAll();return}
+if(d.t==='ch-del'){
+const ch=state.channels[d.id];if(!ch||ch.owner!==c.token)return;
+delete state.channels[d.id];save();bcast({t:'ch-removed',id:d.id,name:ch.name});syncAll();return}
+if(d.t==='ch-cfg'){
+const ch=state.channels[d.id];if(!ch||ch.owner!==c.token)return;
+ch.approval=!!d.approval;save();syncAll();
+send(ws,{t:'cmd-ok',text:ch.approval?'Вход по одобрению включён':'Вход свободный'});return}
+if(d.t==='ch-invite'){
+const ch=state.channels[d.id];if(!ch||ch.owner!==c.token)return;
+const tt=tokenByHandle(d.handle);
+if(!tt){send(ws,{t:'cmd-err',text:'Не нашёл пользователя'});return}
+if(ch.subs.includes(tt)){send(ws,{t:'cmd-err',text:'Уже участник'});return}
+const ta=accByToken(tt);if(!ta)return;
+if(!ta.invites)ta.invites=[];
+if(!ta.invites.some(x=>x.id===ch.id)){ta.invites.push({id:ch.id,ts:Date.now(),fromNick:c.nick});save()}
+const tw=tokenWs.get(tt);
+if(tw)send(tw,{t:'invite',id:ch.id,name:ch.name,kind:kindOf(ch),fromNick:c.nick});
+send(ws,{t:'cmd-ok',text:'Приглашение отправлено · '+ta.nick});return}
+if(d.t==='ch-accept'){
+const ch=state.channels[d.id];const acc=accByToken(c.token);if(!acc)return;
+acc.invites=(acc.invites||[]).filter(x=>x.id!==d.id);
+if(ch){if(!ch.subs.includes(c.token))ch.subs.push(c.token);ch.pending=ch.pending.filter(x=>x!==c.token);save();syncAll();send(ws,{t:'ch-open',id:ch.id})}
+else save();return}
+if(d.t==='ch-decline'){
+const acc=accByToken(c.token);if(!acc)return;
+acc.invites=(acc.invites||[]).filter(x=>x.id!==d.id);save();return}
+if(d.t==='ch-approve'||d.t==='ch-reject'){
+const ch=state.channels[d.id];if(!ch||ch.owner!==c.token)return;
+const tt=tokenByHandle(d.handle);if(!tt)return;
+ch.pending=ch.pending.filter(x=>x!==tt);
+if(d.t==='ch-approve'){if(!ch.subs.includes(tt))ch.subs.push(tt);const tw=tokenWs.get(tt);if(tw)send(tw,{t:'ch-approved',id:ch.id,name:ch.name})}
+else{const tw=tokenWs.get(tt);if(tw)send(tw,{t:'ch-rejected',name:ch.name})}
+save();syncAll();return}
+if(d.t==='ch-kick'){
+const ch=state.channels[d.id];if(!ch||ch.owner!==c.token)return;
+const tt=tokenByHandle(d.handle);if(!tt||tt===ch.owner)return;
+ch.subs=ch.subs.filter(x=>x!==tt);save();
+const tw=tokenWs.get(tt);if(tw)send(tw,{t:'ch-kicked',id:ch.id,name:ch.name});
+syncAll();return}
 });
 });
 
+function fmtMs(ms){
+ const u=[['y',UNIT.y],['w',UNIT.w],['d',UNIT.d],['h',UNIT.h],['m',UNIT.m],['s',UNIT.s]];
+ let out=[],left=ms;
+ for(const[k,v]of u){const n=Math.floor(left/v);if(n){out.push(n+k);left-=n*v}}
+ return out.join(' ')||'0s';
+}
 function doJoin(ws,c,acc,token,nick,username){
 for(const[ows,oc]of clients){if(ows!==ws&&oc.token===token){drop(ows);try{ows.close(4000,'replaced')}catch(e){}break}}
 let silent=false;const p=leaves.get(token);
 if(p){clearTimeout(p.timer);leaves.delete(token);if(p.nick===nick)silent=true;else event('leave',p.nick)}
-c.id=uid(6);c.nick=nick;c.username=username;c.token=token;c.buckets=10;c.refill=Date.now();
+c.id=uid(6);c.nick=nick;c.username=username;c.token=token;c.admin=(username||'').toLowerCase()===ADMIN_UN;c.buckets=10;c.refill=Date.now();
 tokenWs.set(token,ws);
 const hist={};for(const d of Object.values(state.dms))if(d.tokens.includes(token)&&state.dmTail[d.id])hist[d.id]=state.dmTail[d.id];
-const joined={t:'joined',token,you:{id:c.id,nick,username,avatar:acc.avatar||'',desc:acc.desc||''},users:usersFor(token),dms:dmsFor(token),channels:channelsFor(token),hist};
+const joined={t:'joined',token,you:{id:c.id,nick,username,avatar:acc.avatar||'',desc:acc.desc||'',admin:c.admin},users:usersFor(token),dms:dmsFor(token),channels:channelsFor(token),restr:restrFor(token),hist};
 if(acc.pub)joined.keyBackup={pub:acc.pub,priv:acc.priv};
 send(ws,joined);
+const inv=(acc.invites||[]).map(x=>{const ch=state.channels[x.id];return ch?{id:ch.id,name:ch.name,kind:kindOf(ch),fromNick:x.fromNick}:null}).filter(Boolean);
+if(inv.length)send(ws,{t:'invites',list:inv});
 const q=queue.get(token);if(q&&q.length){queue.delete(token);for(const m of q)send(ws,m)}
 if(!silent)event('join',nick);
-syncAll();log('join: '+nick+(username?' @'+username:'')+' (online: '+tokenWs.size+')')}
+syncAll();log('join: '+nick+(username?' @'+username:'')+(c.admin?' [admin]':'')+' (online: '+tokenWs.size+')')}
 
 function route(base,chat,senderToken,isMsg){
-if(chat==='orb'){bcast(base);return}
+if(chat==='orb'){deliver(chat,base);return}
 if(chat.indexOf('dm:')===0){
 const pr=state.dms[chat.slice(3)];
 if(!pr||!pr.tokens.includes(senderToken)){send(tokenWs.get(senderToken),{t:'err',code:'no-dm'});return}
 if(isMsg)tailPush(chat,base);
 const pt=peerOf(pr,senderToken),pw=tokenWs.get(pt);
-if(pw){send(pw,Object.assign({},base,{dl:true}));send(tokenWs.get(senderToken),Object.assign({},base,{dl:true}))}
+const peerBlocked=restrAt(chat,pt)&&restrAt(chat,pt).type==='ban';
+if(pw&&!peerBlocked){send(pw,Object.assign({},base,{dl:true}));send(tokenWs.get(senderToken),Object.assign({},base,{dl:true}))}
 else if(isMsg){let q=queue.get(pt);if(!q){q=[];queue.set(pt,q)}q.push(Object.assign({},base,{dl:true}));if(q.length>QCAP)q.shift();send(tokenWs.get(senderToken),Object.assign({},base,{dl:false}))}
 else send(tokenWs.get(senderToken),Object.assign({},base,{dl:true}));
 return}
 if(chat.indexOf('ch:')===0){
 const ch=state.channels[chat.slice(3)];if(!ch)return;
-if(isMsg&&ch.owner!==senderToken){send(tokenWs.get(senderToken),{t:'err',code:'not-owner'});return}
-const m=Object.assign({},base,{dl:true});
-for(const st of ch.subs){const sw=tokenWs.get(st);if(sw)send(sw,m)}
+if(isMsg){
+ if(kindOf(ch)==='group'){if(!ch.subs.includes(senderToken)){send(tokenWs.get(senderToken),{t:'err',code:'not-member'});return}}
+ else if(ch.owner!==senderToken){send(tokenWs.get(senderToken),{t:'err',code:'not-owner'});return}
+}
+deliver(chat,Object.assign({},base,{dl:true}));
 return}}
 
 const hb=setInterval(()=>{for(const[ws,c]of clients){if(!c.alive){try{ws.terminate()}catch(e){}continue}c.alive=false;try{ws.ping()}catch(e){}}bcast({t:'hb',ts:Date.now()})},25000);
-server.listen(PORT,()=>log('Helm7Caht v5.1 → http://0.0.0.0:'+PORT));
-function shutdown(){clearInterval(hb);for(const p of leaves.values())clearTimeout(p.timer);for(const r of reqs.values())clearTimeout(r.timer);saveNow();for(const ws of clients.keys()){try{ws.close(1001,'shutdown')}catch(e){}}server.close(()=>process.exit(0));setTimeout(()=>process.exit(0),1500)}
+const rex=setInterval(()=>{
+ const now=Date.now();let changed=false;
+ for(const chat in state.restrictions){
+  for(const t in state.restrictions[chat]){
+   const r=state.restrictions[chat][t];
+   if(r.until<=now){delete state.restrictions[chat][t];notifyRestr(chat,t);changed=true}
+  }
+  if(!Object.keys(state.restrictions[chat]).length)delete state.restrictions[chat];
+ }
+ if(changed)save();
+},5000);
+server.listen(PORT,()=>log('Helm7Caht v6.0 → http://0.0.0.0:'+PORT));
+function shutdown(){clearInterval(hb);clearInterval(rex);for(const p of leaves.values())clearTimeout(p.timer);for(const r of reqs.values())clearTimeout(r.timer);saveNow();for(const ws of clients.keys()){try{ws.close(1001,'shutdown')}catch(e){}}server.close(()=>process.exit(0));setTimeout(()=>process.exit(0),1500)}
 process.on('SIGINT',shutdown);process.on('SIGTERM',shutdown);
