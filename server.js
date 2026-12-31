@@ -1,4 +1,4 @@
-/* Helm7Caht v0.5 */
+/* Helm7Caht v0.51 */
 'use strict';
 const http=require('http'),fs=require('fs'),path=require('path'),nodeCrypto=require('crypto');
 const {WebSocketServer}=require('ws');
@@ -10,7 +10,21 @@ const UNAME_RE=/^[A-Za-z0-9_]{3,20}$/;
 const MAX=1500,QCAP=300,TAIL=5;
 const UNIT={s:1000,m:60000,h:3600000,d:86400000,w:604800000,y:31536000000};
 const ADMIN_UN='helm77zx';
-const STARDL_UN='stardl';
+const CATS=['hat','gl','sc','jk','ts','pt','bt','bg','fr'];
+const ITEMS=[
+['hat_none','Без','hat',0],['hat_cap','Кепка','hat',0],['hat_top','Цилиндр','hat',0],['hat_ush','Ушанка','hat',0],['hat_band','Бандана','hat',0],['hat_crown','Корона','hat',1],['hat_halo','Нимб','hat',1],['hat_horns','Рожки','hat',1],
+['gl_none','Без','gl',0],['gl_class','Классические','gl',0],['gl_sun','Солнечные','gl',0],['gl_round','Круглые','gl',0],['gl_mono','Монокль','gl',1],['gl_vr','VR-визор','gl',1],
+['sc_none','Без','sc',0],['sc_red','Красный шарф','sc',0],['sc_mint','Мятный шарф','sc',0],['sc_stripe','Полосатый шарф','sc',0],['sc_chain','Золотая цепь','sc',1],
+['jk_none','Без','jk',0],['jk_leather','Кожаная куртка','jk',0],['jk_puffer','Пуховик','jk',0],['jk_hoodie','Худи','jk',0],['jk_space','Космо-куртка','jk',1],
+['ts_classic','Классическая','ts',0],['ts_white','Белая','ts',0],['ts_black','Чёрная','ts',0],['ts_heart','С сердцем','ts',0],['ts_stripe','Полосатая','ts',0],['ts_bolt','С молнией','ts',1],['ts_galaxy','Галактика','ts',1],
+['pt_classic','Классические','pt',0],['pt_jeans','Джинсы','pt',0],['pt_black','Чёрные','pt',0],['pt_cargo','Карго','pt',0],['pt_shorts','Шорты','pt',0],['pt_gold','Золотые','pt',1],
+['bt_sneak','Кеды','bt',0],['bt_boots','Ботинки','bt',0],['bt_high','Сапоги','bt',0],['bt_neon','Неон-кроссовки','bt',1],['bt_slip','Тапки','bt',0],
+['bg_violet','Фиолетовый','bg',0],['bg_sunset','Закат','bg',0],['bg_ice','Лёд','bg',0],['bg_mint','Мята','bg',0],['bg_space','Космос','bg',1],['bg_lava','Лава','bg',1],
+['fr_basic','Тонкая','fr',0],['fr_neon','Неоновая','fr',0],['fr_ice','Ледяная','fr',0],['fr_gold','Золотая','fr',1],['fr_diamond','Алмазная','fr',1],['fr_fire','Огненная','fr',1]
+].map(a=>({id:a[0],n:a[1],c:a[2],lock:!!a[3]}));
+const ITEM={};ITEMS.forEach(i=>ITEM[i.id]=i);
+const DEF_SKIN={hat:'hat_none',gl:'gl_none',sc:'sc_none',jk:'jk_none',ts:'ts_classic',pt:'pt_classic',bt:'bt_sneak',bg:'bg_violet',fr:'fr_basic'};
+function sanSkin(s){const out=Object.assign({},DEF_SKIN);if(s&&s.items)for(const c of CATS){const v=s.items[c];if(v&&ITEM[v]&&ITEM[v].c===c)out[c]=v}return{items:out}}
 
 function makeHC(rand){
  const te=new TextEncoder(),td=new TextDecoder();
@@ -162,16 +176,22 @@ function makeHC(rand){
 }
 const HC=makeHC(n=>new Uint8Array(nodeCrypto.randomBytes(n)));
 
-let state={users:{},usernames:{},profiles:{},channels:{},dms:{},accounts:{},byToken:{},dmTail:{},restrictions:{}};
+let state={users:{},usernames:{},profiles:{},channels:{},dms:{},accounts:{},byToken:{},dmTail:{},restrictions:{},verified:{}};
 try{const s=JSON.parse(fs.readFileSync(STATE_FILE,'utf8'));if(s&&typeof s==='object')state=Object.assign(state,s)}catch(e){}
 if(!state.restrictions)state.restrictions={};
-for(const[h,a]of Object.entries(state.accounts)){if(a.pub&&typeof a.pub!=='string'){delete state.accounts[h];if(state.byToken[a.token]===h)delete state.byToken[a.token]}if(!a.invites)a.invites=[];if(!Array.isArray(a.tags))a.tags=[]}
+if(!state.verified)state.verified={};
+for(const[h,a]of Object.entries(state.accounts)){
+ if(a.pub&&typeof a.pub!=='string'){delete state.accounts[h];if(state.byToken[a.token]===h)delete state.byToken[a.token];continue}
+ if(!a.invites)a.invites=[];if(!Array.isArray(a.tags))a.tags=[];if(!Array.isArray(a.owned))a.owned=[];
+ if(!a.skin)a.skin=sanSkin(null);if(a.avMode!=='skin')a.avMode='emoji';
+}
 for(const c of Object.values(state.channels)){if(!c.kind)c.kind='channel';if(!Array.isArray(c.pending))c.pending=[];if(typeof c.approval!=='boolean')c.approval=false}
 let saveT=null;
 function save(){clearTimeout(saveT);saveT=setTimeout(saveNow,400)}
 function saveNow(){clearTimeout(saveT);try{fs.writeFileSync(STATE_FILE,JSON.stringify(state))}catch(e){log('save error:',e.message)}}
 
 const clients=new Map(),tokenWs=new Map(),leaves=new Map(),reqs=new Map(),queue=new Map();
+const fails=new Map(),bursts=new Map();
 const uid=(n=8)=>nodeCrypto.randomBytes(n).toString('hex');
 const log=(...a)=>console.log(new Date().toISOString(),...a);
 const dmIdFor=(a,b)=>nodeCrypto.createHash('sha1').update([a,b].sort().join('|')).digest('hex').slice(0,12);
@@ -184,17 +204,20 @@ function verifyPw(pw,acc){try{return nodeCrypto.timingSafeEqual(Buffer.from(hash
 function tokenByHandle(h){h=String(h||'').toLowerCase().replace(/^@/,'');for(const a of Object.values(state.accounts)){if((a.username||'').toLowerCase()===h||a.nick.toLowerCase()===h)return a.token}return null}
 function tagsFor(a){
  if(!a)return[];
- const now=Date.now();
- const out=[];
+ const now=Date.now();const out=[];
  if((a.username||'').toLowerCase()===ADMIN_UN)out.push({name:'OWNER',color:'#FFD700',until:0,by:'system'});
  for(const t of a.tags||[]){if(!t||!t.name)continue;if(t.until&&t.until<=now)continue;out.push(t)}
  return out;
 }
+function pubPerson(a){return{skin:a.skin||sanSkin(null),avMode:a.avMode||'emoji'}}
 
 function send(ws,o){if(!ws||ws.readyState!==1)return;const c=clients.get(ws);if(c&&c.key){const p=HC.seal(c.key,o);ws.send(JSON.stringify({e:1,i:p.i,c:p.c}))}else ws.send(JSON.stringify(o))}
 function recv(c,d){if(!c.key)return d;if(!d.e)return null;try{return HC.open(c.key,d)}catch(e){return null}}
 const bcast=(o,except)=>{for(const[ws,c]of clients)if(ws!==except&&c.nick)send(ws,o)};
 const event=(kind,nick)=>bcast({t:'event',kind,nick});
+
+function issueCaptcha(ws,c,reason){const cid=uid(6);c.chal={id:cid,at:Date.now()};c.captchaOk=false;send(ws,{t:'captcha',reason,cid})}
+function burstCheck(token){const now=Date.now();let a=bursts.get(token)||[];a=a.filter(t=>now-t<15000);a.push(now);bursts.set(token,a);return a.length>5}
 
 function chatTokens(chat){
  if(chat==='orb')return[...tokenWs.keys()];
@@ -213,8 +236,8 @@ function deliver(chat,frame,exceptToken){
  }
 }
 
-function usersFor(vt){const out=[];for(const c of clients.values())if(c.nick){const id=dmIdFor(vt,c.token);const a=accByToken(c.token);out.push({id:c.id,nick:c.nick,username:c.username||'',avatar:(a&&a.avatar)||'',desc:(a&&a.desc)||'',pub:(a&&a.pub)||null,tags:tagsFor(a),dm:state.dms[id]?id:null})}return out}
-function dmsFor(t){return Object.values(state.dms).filter(d=>d.tokens.includes(t)).map(d=>{const pt=peerOf(d,t);const pa=accByToken(pt);return{id:d.id,peerNick:(pa&&pa.nick)||state.users[pt]||'?',peerUsername:(pa&&pa.username)||'',peerAvatar:(pa&&pa.avatar)||'',peerDesc:(pa&&pa.desc)||'',peerPub:(pa&&pa.pub)||null,peerTags:tagsFor(pa),peerOnline:tokenWs.has(pt)}})}
+function usersFor(vt){const out=[];for(const c of clients.values())if(c.nick){const id=dmIdFor(vt,c.token);const a=accByToken(c.token);out.push(Object.assign({id:c.id,nick:c.nick,username:c.username||'',avatar:(a&&a.avatar)||'',desc:(a&&a.desc)||'',pub:(a&&a.pub)||null,tags:tagsFor(a),dm:state.dms[id]?id:null},a?pubPerson(a):{skin:sanSkin(null),avMode:'emoji'}))}return out}
+function dmsFor(t){return Object.values(state.dms).filter(d=>d.tokens.includes(t)).map(d=>{const pt=peerOf(d,t);const pa=accByToken(pt);return Object.assign({id:d.id,peerNick:(pa&&pa.nick)||state.users[pt]||'?',peerUsername:(pa&&pa.username)||'',peerAvatar:(pa&&pa.avatar)||'',peerDesc:(pa&&pa.desc)||'',peerPub:(pa&&pa.pub)||null,peerTags:tagsFor(pa),peerOnline:tokenWs.has(pt)},pa?{peerSkin:pa.skin,peerAvMode:pa.avMode}:{peerSkin:sanSkin(null),peerAvMode:'emoji'})})}
 function channelsFor(t){return Object.values(state.channels).map(ch=>{
  const mine=ch.owner===t;
  const o={id:ch.id,name:ch.name,kind:kindOf(ch),ownerNick:(accByToken(ch.owner)||{}).nick||state.users[ch.owner]||'?',subs:ch.subs.length,sub:ch.subs.includes(t),mine,approval:!!ch.approval,pendingN:(ch.pending||[]).length};
@@ -227,20 +250,21 @@ function channelsFor(t){return Object.values(state.channels).map(ch=>{
 function syncOne(ws){const c=clients.get(ws);if(!c||!c.nick)return;send(ws,{t:'sync',users:usersFor(c.token),dms:dmsFor(c.token),channels:channelsFor(c.token),restr:restrFor(c.token),youTags:tagsFor(accByToken(c.token))})}
 function syncAll(){for(const ws of clients.keys())syncOne(ws)}
 function tailPush(chat,frame){let a=state.dmTail[chat];if(!a){a=[];state.dmTail[chat]=a}a.push(frame);while(a.length>TAIL)a.shift();save()}
-function directory(){return Object.values(state.accounts).map(a=>({handle:handleOf(a),nick:a.nick,username:a.username||'',avatar:a.avatar||'',desc:a.desc||'',tags:tagsFor(a),online:tokenWs.has(a.token),admin:(a.username||'').toLowerCase()===ADMIN_UN}))}
+function directory(){return Object.values(state.accounts).map(a=>Object.assign({handle:handleOf(a),nick:a.nick,username:a.username||'',avatar:a.avatar||'',desc:a.desc||'',tags:tagsFor(a),online:tokenWs.has(a.token),admin:(a.username||'').toLowerCase()===ADMIN_UN},pubPerson(a)))}
+function youPayload(c,acc){return Object.assign({id:c.id,nick:acc.nick,username:acc.username||'',avatar:acc.avatar||'',desc:acc.desc||'',admin:c.admin,verified:!!state.verified[acc.token],owned:acc.owned||[],tags:tagsFor(acc)},pubPerson(acc))}
 
 function drop(ws){const c=clients.get(ws);if(!c)return;clients.delete(ws);if(!c.nick)return;if(tokenWs.get(c.token)===ws)tokenWs.delete(c.token);bcast({t:'typing',chat:'orb',nick:c.nick,on:false});const prev=leaves.get(c.token);if(prev)clearTimeout(prev.timer);const nick=c.nick,token=c.token;const timer=setTimeout(()=>{leaves.delete(token);event('leave',nick)},6000);leaves.set(c.token,{timer,nick})}
 
 const server=http.createServer((req,res)=>{const url=(req.url||'/').split('?')[0];
 if(url==='/'||url==='/index.html'){fs.readFile(INDEX,(err,data)=>{if(err){res.writeHead(500,{'Content-Type':'text/plain; charset=utf-8'});res.end('index.html не найден');return}res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});res.end(data)});return}
-if(url==='/healthz'){let q=0;for(const a of queue.values())q+=a.length;res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify({ok:true,v:'0.5',online:tokenWs.size,accounts:Object.keys(state.accounts).length,channels:Object.values(state.channels).filter(c=>kindOf(c)==='channel').length,groups:Object.values(state.channels).filter(c=>kindOf(c)==='group').length,dms:Object.keys(state.dms).length,queued:q,uptime:Math.round(process.uptime())}));return}
+if(url==='/healthz'){let q=0;for(const a of queue.values())q+=a.length;res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify({ok:true,v:'0.51',online:tokenWs.size,accounts:Object.keys(state.accounts).length,verified:Object.keys(state.verified).length,channels:Object.values(state.channels).filter(c=>kindOf(c)==='channel').length,groups:Object.values(state.channels).filter(c=>kindOf(c)==='group').length,dms:Object.keys(state.dms).length,queued:q,uptime:Math.round(process.uptime())}));return}
 if(url==='/favicon.ico'){res.writeHead(204);res.end();return}
 res.writeHead(404,{'Content-Type':'text/plain; charset=utf-8'});res.end('404')});
 
 const wss=new WebSocketServer({server,path:'/ws',maxPayload:64*1024});
 wss.on('connection',ws=>{
 const pair=HC.gen();
-clients.set(ws,{nick:null,username:null,id:null,token:null,admin:false,stardl:false,alive:true,buckets:10,refill:Date.now(),pair,key:null});
+clients.set(ws,{nick:null,username:null,id:null,token:null,admin:false,alive:true,buckets:10,refill:Date.now(),pair,key:null,chal:null,captchaOk:false});
 send(ws,{t:'hello',pk:HC.b64(pair.pk)});
 ws.on('pong',()=>{const c=clients.get(ws);if(c)c.alive=true});
 ws.on('error',()=>{});
@@ -251,6 +275,15 @@ const c=clients.get(ws);if(!c||!d)return;
 if(!c.key){if(d.t==='hs'&&typeof d.pk==='string'){try{c.key=HC.shared(c.pair.sk,HC.ub64(d.pk),'hc-s')}catch(e){try{ws.close()}catch(x){}}}return}
 d=recv(c,d);if(!d||typeof d.t!=='string')return;
 
+if(d.t==='captcha-pass'){
+ if(!c.chal||c.chal.id!==d.cid){send(ws,{t:'captcha-fail'});return}
+ const el=Date.now()-c.chal.at;
+ if(el<600||el>120000){send(ws,{t:'captcha-fail'});return}
+ c.captchaOk=true;c.chal=null;
+ send(ws,{t:'captcha-ok'});
+ return}
+if(d.t==='captcha-req'){issueCaptcha(ws,c,'manual');return}
+
 if(d.t==='setup'){
 const pw=typeof d.password==='string'?d.password:'';
 const nick=typeof d.nick==='string'?d.nick.trim().replace(/\s+/g,' '):'';
@@ -260,9 +293,11 @@ if(!token||!NICK_RE.test(nick)||(username&&!UNAME_RE.test(username))||pw.length<
 if(state.byToken[token]){send(ws,{t:'err',code:'already-setup'});return}
 const handle=(username||nick).toLowerCase();
 if(state.accounts[handle]){send(ws,{t:'err',code:'handle-taken'});return}
+if(!state.verified[token]&&!c.captchaOk){issueCaptcha(ws,c,'first');return}
 const salt=nodeCrypto.randomBytes(16).toString('hex');
-const acc={hash:hashPw(pw,salt),salt,token,nick,username,avatar:typeof d.avatar==='string'?d.avatar.slice(0,8):'',desc:typeof d.desc==='string'?d.desc.slice(0,140):'',pub:d.pub,priv:d.priv,invites:[],tags:[],created:Date.now()};
-state.accounts[handle]=acc;state.byToken[token]=handle;delete state.users[token];save();
+const acc={hash:hashPw(pw,salt),salt,token,nick,username,avatar:typeof d.avatar==='string'?d.avatar.slice(0,8):'',desc:typeof d.desc==='string'?d.desc.slice(0,140):'',pub:d.pub,priv:d.priv,invites:[],tags:[],owned:[],skin:sanSkin(null),avMode:'emoji',created:Date.now()};
+state.accounts[handle]=acc;state.byToken[token]=handle;delete state.users[token];
+state.verified[token]=Date.now();fails.delete(handle);save();
 log('account: '+handle);
 doJoin(ws,c,acc,token,nick,username);return}
 
@@ -273,13 +308,21 @@ const username=typeof d.username==='string'?d.username.trim().replace(/^@/,'').r
 const token=typeof d.token==='string'&&/^[\w-]{8,64}$/.test(d.token)?d.token:null;
 const pw=typeof d.password==='string'?d.password:'';
 if(!NICK_RE.test(nick)||(username&&!UNAME_RE.test(username))){send(ws,{t:'err',code:'bad-nick'});return}
-if(token&&state.byToken[token]){const acc=accByToken(token);doJoin(ws,c,acc,token,acc.nick,acc.username||'');return}
+if(token&&state.byToken[token]){
+ const acc=accByToken(token);
+ if((!state.verified[token]||burstCheck(token))&&!c.captchaOk){issueCaptcha(ws,c,state.verified[token]?'suspicion':'first');return}
+ doJoin(ws,c,acc,token,acc.nick,acc.username||'');return}
 const handle=(username||nick).toLowerCase();
 const acc=state.accounts[handle];
-if(acc){if(!pw){send(ws,{t:'need-password'});return}
-if(!verifyPw(pw,acc)){send(ws,{t:'err',code:'bad-password'});return}
-doJoin(ws,c,acc,acc.token,acc.nick,acc.username||'');return}
+if(acc){
+ const f=fails.get(handle)||0;
+ if((!state.verified[acc.token]||f>=3||burstCheck(acc.token))&&!c.captchaOk){issueCaptcha(ws,c,f>=3?'suspicion':'first');return}
+ if(!pw){send(ws,{t:'need-password'});return}
+ if(!verifyPw(pw,acc)){fails.set(handle,f+1);send(ws,{t:'err',code:'bad-password'});return}
+ fails.delete(handle);
+ doJoin(ws,c,acc,acc.token,acc.nick,acc.username||'');return}
 const legacy=!!(token&&state.users[token]);
+if(legacy&&token&&!state.verified[token]&&!c.captchaOk){issueCaptcha(ws,c,'first');return}
 send(ws,{t:'setup-required',legacy,havePw:pw.length>=4});return}
 
 if(!c.nick)return;
@@ -292,16 +335,40 @@ if(d.t==='cmd'){
 const chat=typeof d.chat==='string'?d.chat:'orb';
 const raw=typeof d.cmd==='string'?d.cmd.trim():'';
 
-if(/^\/mika\b/i.test(raw)){
-if(!c.admin&&!c.stardl){send(ws,{t:'cmd-err',text:'Команда только для @stardl'});return}
-const acc=accByToken(c.token);if(!acc)return;
-acc.tags=acc.tags||[];
-if(acc.tags.some(t=>t.name==='MIKA')){send(ws,{t:'cmd-err',text:'Тэг [MIKA] уже активен'});return}
-acc.tags.push({name:'MIKA',color:'#28E0FF',until:0,by:c.nick});
-save();syncAll();
-send(ws,{t:'tagged',on:true,tag:{name:'MIKA',color:'#28E0FF',until:0},by:c.nick});
-send(ws,{t:'cmd-ok',text:'Тэг [MIKA] активирован'});
-log('mika: '+c.nick);
+const vm=raw.match(/^\/ve\s+(add|del|remove)\b\s*([\s\S]*)$/i);
+if(vm){
+if(!c.admin){send(ws,{t:'cmd-err',text:'Команда только для @HELM77ZX'});return}
+const verb=vm[1].toLowerCase()==='add'?'add':'del';
+let rest=(vm[2]||'').trim();
+let target=null;
+const tmm=rest.match(/^@([A-Za-z0-9_]+)\s*/);
+if(tmm){target=tmm[1].toLowerCase();rest=rest.slice(tmm[0].length).trim()}
+let q=rest.trim();
+if((q[0]==='"'&&q.endsWith('"'))||(q[0]==='«'&&q.endsWith('»'))||(q[0]==="'"&&q.endsWith("'")))q=q.slice(1,-1).trim();
+if(!q){send(ws,{t:'cmd-err',text:'Формат: /ve add "Корона" · /ve add hat_crown · /ve add @user ID'});return}
+const ql=q.toLowerCase();
+const item=ITEMS.find(i=>i.id.toLowerCase()===ql)||ITEMS.find(i=>i.n.toLowerCase()===ql);
+if(!item){send(ws,{t:'cmd-err',text:'Вещь «'+q+'» не найдена. Начни вводить /ve add — будут подсказки с картинками'});return}
+let tt=target?tokenByHandle(target):null;
+if(!tt&&chat.indexOf('dm:')===0){const pr=state.dms[chat.slice(3)];if(pr&&pr.tokens.includes(c.token))tt=peerOf(pr,c.token)}
+if(!tt){send(ws,{t:'cmd-err',text:target?'Не нашёл @'+target:'Укажи @юзер (в ЛС можно без него)'});return}
+const ta=accByToken(tt);if(!ta){send(ws,{t:'cmd-err',text:'Аккаунт не найден'});return}
+ta.owned=ta.owned||[];
+const label='@'+(ta.username||ta.nick);
+if(verb==='add'){
+ if(ta.owned.includes(item.id)){send(ws,{t:'cmd-err',text:'Уже есть: '+item.n});return}
+ ta.owned.push(item.id);save();syncAll();
+ const tws=tokenWs.get(tt);if(tws)send(tws,{t:'ve-grant',id:item.id,name:item.n,owned:ta.owned});
+ send(ws,{t:'cmd-ok',text:'Выдано: '+item.n+' · '+label});
+ log('ve add '+item.id+' -> '+label);
+}else{
+ if(!ta.owned.includes(item.id)){send(ws,{t:'cmd-err',text:'Нет вещи: '+item.n});return}
+ ta.owned=ta.owned.filter(x=>x!==item.id);
+ if(ta.skin&&ta.skin.items)for(const k of CATS)if(ta.skin.items[k]===item.id)ta.skin.items[k]=DEF_SKIN[k];
+ save();syncAll();
+ const tws=tokenWs.get(tt);if(tws)send(tws,{t:'ve-revoke',id:item.id,name:item.n,owned:ta.owned,skin:ta.skin});
+ send(ws,{t:'cmd-ok',text:'Забрано: '+item.n+' · '+label});
+}
 return}
 
 const tm2=raw.match(/^\/(tag|untag)\b\s*([\s\S]*)$/i);
@@ -352,12 +419,11 @@ ta.tags.push(tag);
 save();syncAll();
 const tws=tokenWs.get(tt);if(tws)send(tws,{t:'tagged',on:true,tag,by:c.nick});
 send(ws,{t:'cmd-ok',text:'Тэг ['+name+'] · '+label+' · '+color+(ms?' · '+fmtMs(ms):' · навсегда')});
-log('tag '+name+' '+color+' -> '+label);
 return}
 
 if(!c.admin){send(ws,{t:'cmd-err',text:'Команды недоступны'});return}
 const m=raw.match(/^\/(ban|fik|unban|unfik)\b\s*([\s\S]*)$/i);
-if(!m){send(ws,{t:'cmd-err',text:'Команды: /ban 1h "причина" · /fik 30m · /unban · /unfik · /tag "имя" #HEX 1d'});return}
+if(!m){send(ws,{t:'cmd-err',text:'Команды: /ban 1h "причина" · /fik 30m · /unban · /unfik · /tag · /ve add'});return}
 const cmd=m[1].toLowerCase();let rest=(m[2]||'').trim();
 let target=null;
 const tm=rest.match(/^@([A-Za-z0-9_]+)\s*/);
@@ -388,7 +454,6 @@ send(ws,{t:'cmd-ok',text:(cmd==='unban'?'Бан снят':'Мут снят')+' �
 state.restrictions[chat][tt]={type:cmd,until:Date.now()+ms,reason,by:c.nick};
 save();notifyRestr(chat,tt);
 send(ws,{t:'cmd-ok',text:(cmd==='ban'?'Бан':'Мут')+' · '+label+' · '+fmtMs(ms)+(reason?' · «'+reason+'»':'')});
-log('cmd '+cmd+' '+label+' '+fmtMs(ms)+' in '+chat);
 return}
 
 if(d.t==='profile'){
@@ -399,9 +464,15 @@ if(!NICK_RE.test(nick)||(username&&!UNAME_RE.test(username))){send(ws,{t:'err',c
 const nh=(username||nick).toLowerCase(),oh=handleOf(acc);
 if(nh!==oh&&state.accounts[nh]){send(ws,{t:'err',code:'handle-taken'});return}
 acc.nick=nick;acc.username=username;acc.avatar=typeof d.avatar==='string'?d.avatar.slice(0,8):'';acc.desc=typeof d.desc==='string'?d.desc.slice(0,140):'';
+if(d.avMode==='skin'||d.avMode==='emoji')acc.avMode=d.avMode;
+if(d.skin){
+ const sk=sanSkin(d.skin);
+ for(const k of CATS){const id=sk.items[k];if(ITEM[id]&&ITEM[id].lock&&!(acc.owned||[]).includes(id))sk.items[k]=DEF_SKIN[k]}
+ acc.skin=sk;
+}
 if(nh!==oh){delete state.accounts[oh];state.accounts[nh]=acc;state.byToken[c.token]=nh}
-c.nick=nick;c.username=username;c.admin=(username||'').toLowerCase()===ADMIN_UN;c.stardl=(username||'').toLowerCase()===STARDL_UN;save();syncAll();
-send(ws,{t:'profile-ok',you:{id:c.id,nick,username,avatar:acc.avatar,desc:acc.desc,admin:c.admin,stardl:c.stardl,tags:tagsFor(acc)}});return}
+c.nick=nick;c.username=username;c.admin=(username||'').toLowerCase()===ADMIN_UN;save();syncAll();
+send(ws,{t:'profile-ok',you:youPayload(c,acc)});return}
 
 if(d.t==='msg'){
 const chat=typeof d.chat==='string'?d.chat:'';
@@ -412,7 +483,7 @@ if(!hasEnc&&(!text||text.length>MAX)){send(ws,{t:'err',code:'bad-text'});return}
 if(hasEnc&&d.enc.c.length>8000){send(ws,{t:'err',code:'bad-text'});return}
 if(!rate())return;
 const acc=accByToken(c.token)||{};
-const base={t:'msg',id:uid(8),nonce:typeof d.nonce==='string'?d.nonce.slice(0,40):null,from:{id:c.id,nick:c.nick,username:c.username||'',avatar:acc.avatar||'',pub:acc.pub||null,tags:tagsFor(acc)},ts:Date.now(),chat};
+const base={t:'msg',id:uid(8),nonce:typeof d.nonce==='string'?d.nonce.slice(0,40):null,from:Object.assign({id:c.id,nick:c.nick,username:c.username||'',avatar:acc.avatar||'',pub:acc.pub||null,tags:tagsFor(acc)},acc.skin?pubPerson(acc):{}),ts:Date.now(),chat};
 if(hasEnc)base.enc=d.enc;else base.text=text;
 deliver(chat,{t:'typing',chat,nick:c.nick,on:false},c.token);
 route(base,chat,c.token,true);return}
@@ -537,17 +608,18 @@ function doJoin(ws,c,acc,token,nick,username){
 for(const[ows,oc]of clients){if(ows!==ws&&oc.token===token){drop(ows);try{ows.close(4000,'replaced')}catch(e){}break}}
 let silent=false;const p=leaves.get(token);
 if(p){clearTimeout(p.timer);leaves.delete(token);if(p.nick===nick)silent=true;else event('leave',p.nick)}
-c.id=uid(6);c.nick=nick;c.username=username;c.token=token;c.admin=(username||'').toLowerCase()===ADMIN_UN;c.stardl=(username||'').toLowerCase()===STARDL_UN;c.buckets=10;c.refill=Date.now();
+c.id=uid(6);c.nick=nick;c.username=username;c.token=token;c.admin=(username||'').toLowerCase()===ADMIN_UN;c.buckets=10;c.refill=Date.now();
 tokenWs.set(token,ws);
+state.verified[token]=Date.now();save();
 const hist={};for(const d of Object.values(state.dms))if(d.tokens.includes(token)&&state.dmTail[d.id])hist[d.id]=state.dmTail[d.id];
-const joined={t:'joined',token,you:{id:c.id,nick,username,avatar:acc.avatar||'',desc:acc.desc||'',admin:c.admin,stardl:c.stardl,tags:tagsFor(acc)},users:usersFor(token),dms:dmsFor(token),channels:channelsFor(token),restr:restrFor(token),hist};
+const joined={t:'joined',token,you:youPayload(c,acc),users:usersFor(token),dms:dmsFor(token),channels:channelsFor(token),restr:restrFor(token),hist};
 if(acc.pub)joined.keyBackup={pub:acc.pub,priv:acc.priv};
 send(ws,joined);
 const inv=(acc.invites||[]).map(x=>{const ch=state.channels[x.id];return ch?{id:ch.id,name:ch.name,kind:kindOf(ch),fromNick:x.fromNick}:null}).filter(Boolean);
 if(inv.length)send(ws,{t:'invites',list:inv});
 const q=queue.get(token);if(q&&q.length){queue.delete(token);for(const m of q)send(ws,m)}
 if(!silent)event('join',nick);
-syncAll();log('join: '+nick+(username?' @'+username:'')+(c.admin?' [owner]':c.stardl?' [stardl]':'')+' (online: '+tokenWs.size+')')}
+syncAll();log('join: '+nick+(username?' @'+username:'')+(c.admin?' [owner]':'')+' (online: '+tokenWs.size+')')}
 
 function route(base,chat,senderToken,isMsg){
 if(chat==='orb'){deliver(chat,base);return}
@@ -588,6 +660,6 @@ if(a.tags.length!==before)changed=true;
 }
 if(changed){save();syncAll()}
 },5000);
-server.listen(PORT,()=>log('Helm7Caht v0.5 → http://0.0.0.0:'+PORT));
+server.listen(PORT,()=>log('Helm7Caht v0.51 → http://0.0.0.0:'+PORT));
 function shutdown(){clearInterval(hb);clearInterval(rex);for(const p of leaves.values())clearTimeout(p.timer);for(const r of reqs.values())clearTimeout(r.timer);saveNow();for(const ws of clients.keys()){try{ws.close(1001,'shutdown')}catch(e){}}server.close(()=>process.exit(0));setTimeout(()=>process.exit(0),1500)}
 process.on('SIGINT',shutdown);process.on('SIGTERM',shutdown);
