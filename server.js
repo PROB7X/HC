@@ -1,4 +1,4 @@
-/* Helm7Caht v0.55 */
+/* Helm7Caht v0.60 */
 'use strict';
 const http=require('http'),fs=require('fs'),path=require('path'),nodeCrypto=require('crypto');
 const {WebSocketServer}=require('ws');
@@ -10,150 +10,55 @@ const UNAME_RE=/^[A-Za-z0-9_]{3,20}$/;
 const MAX=1500,QCAP=300,TAIL=5;
 const UNIT={s:1000,m:60000,h:3600000,d:86400000,w:604800000,y:31536000000};
 const ADMIN_UN='helm77zx';
+const SKINS={classic:0,neon:90,ice:120,magma:150,gold:160,galaxy:240};
+const DASH_MAX=15;
 
 function makeHC(rand){
  const te=new TextEncoder(),td=new TextDecoder();
  const cat=(...a)=>{let n=0;for(const x of a)n+=x.length;const o=new Uint8Array(n);let p=0;for(const x of a){o.set(x,p);p+=x.length}return o};
  const b64=u=>{let s='';for(let i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s)};
  const ub64=s=>{const t=atob(s);const u=new Uint8Array(t.length);for(let i=0;i<t.length;i++)u[i]=t.charCodeAt(i);return u};
- const rotr=(x,n)=>((x>>>n)|(x<<(32-n)))>>>0;
- const rotl=(x,n)=>((x<<n)|(x>>>(32-n)))>>>0;
+ const rotr=(x,n)=>((x>>>n)|(x<<(32-n)))>>>0,rotl=(x,n)=>((x<<n)|(x>>>(32-n)))>>>0;
  const K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
  function sha256(msg){
-  const l=msg.length,total=Math.ceil((l+9)/64)*64,m=new Uint8Array(total);
-  m.set(msg);m[l]=0x80;
-  const dv=new DataView(m.buffer),bits=l*8;
-  dv.setUint32(total-4,bits>>>0,false);dv.setUint32(total-8,Math.floor(bits/4294967296),false);
+  const l=msg.length,total=Math.ceil((l+9)/64)*64,m=new Uint8Array(total);m.set(msg);m[l]=0x80;
+  const dv=new DataView(m.buffer),bits=l*8;dv.setUint32(total-4,bits>>>0,false);dv.setUint32(total-8,Math.floor(bits/4294967296),false);
   let h0=0x6a09e667,h1=0xbb67ae85,h2=0x3c6ef372,h3=0xa54ff53a,h4=0x510e527f,h5=0x9b05688c,h6=0x1f83d9ab,h7=0x5be0cd19;
   const w=new Uint32Array(64);
   for(let off=0;off<total;off+=64){
    for(let i=0;i<16;i++)w[i]=dv.getUint32(off+i*4,false);
-   for(let i=16;i<64;i++){
-    const a=w[i-15],b=w[i-2];
-    const s0=(rotr(a,7)^rotr(a,18)^(a>>>3))>>>0;
-    const s1=(rotr(b,17)^rotr(b,19)^(b>>>10))>>>0;
-    w[i]=(w[i-16]+s0+w[i-7]+s1)>>>0;
-   }
+   for(let i=16;i<64;i++){const a=w[i-15],b=w[i-2];const s0=(rotr(a,7)^rotr(a,18)^(a>>>3))>>>0,s1=(rotr(b,17)^rotr(b,19)^(b>>>10))>>>0;w[i]=(w[i-16]+s0+w[i-7]+s1)>>>0}
    let a=h0,b=h1,c=h2,d=h3,e=h4,f=h5,g=h6,h=h7;
-   for(let i=0;i<64;i++){
-    const S1=(rotr(e,6)^rotr(e,11)^rotr(e,25))>>>0;
-    const ch=((e&f)^(~e&g))>>>0;
-    const t1=(h+S1+ch+K[i]+w[i])>>>0;
-    const S0=(rotr(a,2)^rotr(a,13)^rotr(a,22))>>>0;
-    const maj=((a&b)^(a&c)^(b&c))>>>0;
-    const t2=(S0+maj)>>>0;
-    h=g;g=f;f=e;e=(d+t1)>>>0;d=c;c=b;b=a;a=(t1+t2)>>>0;
-   }
+   for(let i=0;i<64;i++){const S1=(rotr(e,6)^rotr(e,11)^rotr(e,25))>>>0,ch=((e&f)^(~e&g))>>>0,t1=(h+S1+ch+K[i]+w[i])>>>0,S0=(rotr(a,2)^rotr(a,13)^rotr(a,22))>>>0,mj=((a&b)^(a&c)^(b&c))>>>0,t2=(S0+mj)>>>0;h=g;g=f;f=e;e=(d+t1)>>>0;d=c;c=b;b=a;a=(t1+t2)>>>0}
    h0=(h0+a)>>>0;h1=(h1+b)>>>0;h2=(h2+c)>>>0;h3=(h3+d)>>>0;h4=(h4+e)>>>0;h5=(h5+f)>>>0;h6=(h6+g)>>>0;h7=(h7+h)>>>0;
   }
-  const out=new Uint8Array(32),ov=new DataView(out.buffer);
-  [h0,h1,h2,h3,h4,h5,h6,h7].forEach((x,i)=>ov.setUint32(i*4,x,false));
-  return out;
+  const out=new Uint8Array(32),ov=new DataView(out.buffer);[h0,h1,h2,h3,h4,h5,h6,h7].forEach((x,i)=>ov.setUint32(i*4,x,false));return out;
  }
- function hmac(key,msg){
-  if(key.length>64)key=sha256(key);
-  const k=new Uint8Array(64);k.set(key);
-  const ip=new Uint8Array(64),op=new Uint8Array(64);
-  for(let i=0;i<64;i++){ip[i]=k[i]^0x36;op[i]=k[i]^0x5c}
-  return sha256(cat(op,sha256(cat(ip,msg))));
- }
- const kdf=(secret,info)=>hmac(secret,te.encode(info));
+ function hmac(key,msg){if(key.length>64)key=sha256(key);const k=new Uint8Array(64);k.set(key);const ip=new Uint8Array(64),op=new Uint8Array(64);for(let i=0;i<64;i++){ip[i]=k[i]^0x36;op[i]=k[i]^0x5c}return sha256(cat(op,sha256(cat(ip,msg))))}
+ const kdf=(s,i)=>hmac(s,te.encode(i));
  function passKey(pw,salt){let k=hmac(salt,te.encode(pw));for(let i=0;i<15000;i++)k=hmac(salt,k);return k}
  function chachaBlock(key,ctr,nonce){
-  const s=new Uint32Array(16);
-  s[0]=0x61707865;s[1]=0x3320646e;s[2]=0x79622d32;s[3]=0x6b206574;
-  const kv=new DataView(key.buffer,key.byteOffset,key.byteLength);
-  for(let i=0;i<8;i++)s[4+i]=kv.getUint32(i*4,true);
-  s[12]=ctr>>>0;
-  const nv=new DataView(nonce.buffer,nonce.byteOffset,nonce.byteLength);
-  s[13]=nv.getUint32(0,true);s[14]=nv.getUint32(4,true);s[15]=nv.getUint32(8,true);
+  const s=new Uint32Array(16);s[0]=0x61707865;s[1]=0x3320646e;s[2]=0x79622d32;s[3]=0x6b206574;
+  const kv=new DataView(key.buffer,key.byteOffset,key.byteLength);for(let i=0;i<8;i++)s[4+i]=kv.getUint32(i*4,true);
+  s[12]=ctr>>>0;const nv=new DataView(nonce.buffer,nonce.byteOffset,nonce.byteLength);s[13]=nv.getUint32(0,true);s[14]=nv.getUint32(4,true);s[15]=nv.getUint32(8,true);
   const x=s.slice();
-  const qr=(a,b,c,d)=>{
-   x[a]=(x[a]+x[b])>>>0;x[d]=rotl(x[d]^x[a],16);
-   x[c]=(x[c]+x[d])>>>0;x[b]=rotl(x[b]^x[c],12);
-   x[a]=(x[a]+x[b])>>>0;x[d]=rotl(x[d]^x[a],8);
-   x[c]=(x[c]+x[d])>>>0;x[b]=rotl(x[b]^x[c],7);
-  };
-  for(let i=0;i<10;i++){
-   qr(0,4,8,12);qr(1,5,9,13);qr(2,6,10,14);qr(3,7,11,15);
-   qr(0,5,10,15);qr(1,6,11,12);qr(2,7,8,13);qr(3,4,9,14);
-  }
-  const out=new Uint8Array(64),ov=new DataView(out.buffer);
-  for(let i=0;i<16;i++)ov.setUint32(i*4,(x[i]+s[i])>>>0,true);
-  return out;
+  const qr=(a,b,c,d)=>{x[a]=(x[a]+x[b])>>>0;x[d]=rotl(x[d]^x[a],16);x[c]=(x[c]+x[d])>>>0;x[b]=rotl(x[b]^x[c],12);x[a]=(x[a]+x[b])>>>0;x[d]=rotl(x[d]^x[a],8);x[c]=(x[c]+x[d])>>>0;x[b]=rotl(x[b]^x[c],7)};
+  for(let i=0;i<10;i++){qr(0,4,8,12);qr(1,5,9,13);qr(2,6,10,14);qr(3,7,11,15);qr(0,5,10,15);qr(1,6,11,12);qr(2,7,8,13);qr(3,4,9,14)}
+  const out=new Uint8Array(64),ov=new DataView(out.buffer);for(let i=0;i<16;i++)ov.setUint32(i*4,(x[i]+s[i])>>>0,true);return out;
  }
- function chachaXor(key,nonce,data,c0){
-  const out=new Uint8Array(data.length);
-  for(let off=0,ctr=c0;off<data.length;off+=64,ctr++){
-   const ks=chachaBlock(key,ctr,nonce),n=Math.min(64,data.length-off);
-   for(let i=0;i<n;i++)out[off+i]=data[off+i]^ks[i];
-  }
-  return out;
- }
+ function chachaXor(key,nonce,data,c0){const out=new Uint8Array(data.length);for(let off=0,ctr=c0;off<data.length;off+=64,ctr++){const ks=chachaBlock(key,ctr,nonce),n=Math.min(64,data.length-off);for(let i=0;i<n;i++)out[off+i]=data[off+i]^ks[i]}return out}
  const P130=(1n<<130n)-5n;
  const leNum=u=>{let n=0n;for(let i=u.length-1;i>=0;i--)n=(n<<8n)|BigInt(u[i]);return n};
- function poly1305(key,msg){
-  const rb=key.slice(0,16);
-  rb[3]&=15;rb[7]&=15;rb[11]&=15;rb[15]&=15;
-  rb[4]&=252;rb[8]&=252;rb[12]&=252;
-  const r=leNum(rb),s=leNum(key.slice(16,32));
-  let acc=0n;
-  for(let off=0;off<msg.length;off+=16){
-   const n=Math.min(16,msg.length-off),blk=new Uint8Array(17);
-   blk.set(msg.subarray(off,off+n));blk[n]=1;
-   acc=((acc+leNum(blk))*r)%P130;
-  }
-  acc=(acc+s)&((1n<<128n)-1n);
-  const out=new Uint8Array(16);
-  for(let i=0;i<16;i++){out[i]=Number(acc&255n);acc>>=8n}
-  return out;
- }
+ function poly1305(key,msg){const rb=key.slice(0,16);rb[3]&=15;rb[7]&=15;rb[11]&=15;rb[15]&=15;rb[4]&=252;rb[8]&=252;rb[12]&=252;const r=leNum(rb),s=leNum(key.slice(16,32));let acc=0n;for(let off=0;off<msg.length;off+=16){const n=Math.min(16,msg.length-off),blk=new Uint8Array(17);blk.set(msg.subarray(off,off+n));blk[n]=1;acc=((acc+leNum(blk))*r)%P130}acc=(acc+s)&((1n<<128n)-1n);const out=new Uint8Array(16);for(let i=0;i<16;i++){out[i]=Number(acc&255n);acc>>=8n}return out}
  const pad16=n=>{const r=n%16;return r?new Uint8Array(16-r):new Uint8Array(0)};
  const len8=n=>{const u=new Uint8Array(8),d=new DataView(u.buffer);d.setUint32(0,n>>>0,true);d.setUint32(4,Math.floor(n/4294967296),true);return u};
- function seal(key,obj){
-  const nonce=rand(12),plain=te.encode(JSON.stringify(obj));
-  const otk=chachaBlock(key,0,nonce).slice(0,32);
-  const ct=chachaXor(key,nonce,plain,1);
-  const tag=poly1305(otk,cat(ct,pad16(ct.length),len8(0),len8(ct.length)));
-  return{i:b64(nonce),c:b64(cat(ct,tag))};
- }
- function open(key,box){
-  const nonce=ub64(box.i),data=ub64(box.c);
-  if(data.length<16)throw new Error('bad');
-  const ct=data.slice(0,-16),tag=data.slice(-16);
-  const otk=chachaBlock(key,0,nonce).slice(0,32);
-  const ex=poly1305(otk,cat(ct,pad16(ct.length),len8(0),len8(ct.length)));
-  let d=0;for(let i=0;i<16;i++)d|=ex[i]^tag[i];
-  if(d)throw new Error('auth');
-  return JSON.parse(td.decode(chachaXor(key,nonce,ct,1)));
- }
- const P=(1n<<255n)-19n;
- const mod=x=>{const r=x%P;return r>=0n?r:r+P};
+ function seal(key,obj){const nonce=rand(12),plain=te.encode(JSON.stringify(obj));const otk=chachaBlock(key,0,nonce).slice(0,32);const ct=chachaXor(key,nonce,plain,1);const tag=poly1305(otk,cat(ct,pad16(ct.length),len8(0),len8(ct.length)));return{i:b64(nonce),c:b64(cat(ct,tag))}}
+ function open(key,box){const nonce=ub64(box.i),data=ub64(box.c);if(data.length<16)throw new Error('bad');const ct=data.slice(0,-16),tag=data.slice(-16);const otk=chachaBlock(key,0,nonce).slice(0,32);const ex=poly1305(otk,cat(ct,pad16(ct.length),len8(0),len8(ct.length)));let d=0;for(let i=0;i<16;i++)d|=ex[i]^tag[i];if(d)throw new Error('auth');return JSON.parse(td.decode(chachaXor(key,nonce,ct,1)))}
+ const P=(1n<<255n)-19n,mod=x=>{const r=x%P;return r>=0n?r:r+P};
  function pow(b,e){let r=1n;b=mod(b);while(e>0n){if(e&1n)r=mod(r*b);b=mod(b*b);e>>=1n}return r}
- function x25519(sk,pk){
-  const k=sk.slice();k[0]&=248;k[31]&=127;k[31]|=64;
-  let sc=0n;for(let i=31;i>=0;i--)sc=(sc<<8n)|BigInt(k[i]);
-  const u=pk.slice();u[31]&=127;
-  const x1=leNum(u);
-  let x2=1n,z2=0n,x3=x1,z3=1n,swap=0n;
-  for(let t=254;t>=0;t--){
-   const kt=(sc>>BigInt(t))&1n;
-   swap^=kt;
-   if(swap){let t2=x2;x2=x3;x3=t2;t2=z2;z2=z3;z3=t2}
-   swap=kt;
-   const A=mod(x2+z2),AA=mod(A*A),B=mod(x2-z2),BB=mod(B*B),E=mod(AA-BB);
-   const C=mod(x3+z3),D=mod(x3-z3),DA=mod(D*A),CB=mod(C*B);
-   x3=mod((DA+CB)*(DA+CB));
-   z3=mod(x1*mod((DA-CB)*(DA-CB)));
-   x2=mod(AA*BB);
-   z2=mod(E*mod(AA+121665n*E));
-  }
-  if(swap){let t2=x2;x2=x3;x3=t2;t2=z2;z2=z3;z3=t2}
-  const res=mod(x2*pow(z2,P-2n));
-  const out=new Uint8Array(32);let v=res;
-  for(let i=0;i<32;i++){out[i]=Number(v&255n);v>>=8n}
-  return out;
- }
+ function x25519(sk,pk){const k=sk.slice();k[0]&=248;k[31]&=127;k[31]|=64;let sc=0n;for(let i=31;i>=0;i--)sc=(sc<<8n)|BigInt(k[i]);const u=pk.slice();u[31]&=127;const x1=leNum(u);let x2=1n,z2=0n,x3=x1,z3=1n,swap=0n;
+  for(let t=254;t>=0;t--){const kt=(sc>>BigInt(t))&1n;swap^=kt;if(swap){let q=x2;x2=x3;x3=q;q=z2;z2=z3;z3=q}swap=kt;const A=mod(x2+z2),AA=mod(A*A),B=mod(x2-z2),BB=mod(B*B),E=mod(AA-BB),C=mod(x3+z3),D=mod(x3-z3),DA=mod(D*A),CB=mod(C*B);x3=mod((DA+CB)*(DA+CB));z3=mod(x1*mod((DA-CB)*(DA-CB)));x2=mod(AA*BB);z2=mod(E*mod(AA+121665n*E))}
+  if(swap){let q=x2;x2=x3;x3=q;q=z2;z2=z3;z3=q}const res=mod(x2*pow(z2,P-2n));const out=new Uint8Array(32);let v=res;for(let i=0;i<32;i++){out[i]=Number(v&255n);v>>=8n}return out}
  const BASE=(()=>{const u=new Uint8Array(32);u[0]=9;return u})();
  const gen=()=>{const sk=rand(32);return{sk,pk:x25519(sk,BASE)}};
  const shared=(sk,pk,info)=>kdf(x25519(sk,pk),info);
@@ -161,24 +66,27 @@ function makeHC(rand){
 }
 const HC=makeHC(n=>new Uint8Array(nodeCrypto.randomBytes(n)));
 
-let state={users:{},usernames:{},profiles:{},channels:{},dms:{},accounts:{},byToken:{},dmTail:{},restrictions:{},verified:{}};
+let state={users:{},usernames:{},profiles:{},channels:{},dms:{},accounts:{},byToken:{},dmTail:{},restrictions:{},verified:{},dash:[]};
 try{const s=JSON.parse(fs.readFileSync(STATE_FILE,'utf8'));if(s&&typeof s==='object')state=Object.assign(state,s)}catch(e){}
 if(!state.restrictions)state.restrictions={};
 if(!state.verified)state.verified={};
+if(!Array.isArray(state.dash))state.dash=[];
 for(const[h,a]of Object.entries(state.accounts)){
  if(a.pub&&typeof a.pub!=='string'){delete state.accounts[h];if(state.byToken[a.token]===h)delete state.byToken[a.token];continue}
  if(!a.invites)a.invites=[];if(!Array.isArray(a.tags))a.tags=[];
- delete a.frames;delete a.nicks;delete a.frame;delete a.nickColor;delete a.skin;delete a.avMode;delete a.owned;
+ if(!Array.isArray(a.skins))a.skins=['classic'];if(!SKINS.hasOwnProperty(a.skin))a.skin='classic';
+ if(!a.skins.includes(a.skin))a.skins.push(a.skin);
+ delete a.frames;delete a.nicks;delete a.frame;delete a.nickColor;
 }
 for(const c of Object.values(state.channels)){if(!c.kind)c.kind='channel';if(!Array.isArray(c.pending))c.pending=[];if(typeof c.approval!=='boolean')c.approval=false}
+state.dash=state.dash.filter(l=>l&&l.id&&l.level&&state.byToken[l.token]);
 let saveT=null;
 function save(){clearTimeout(saveT);saveT=setTimeout(saveNow,400)}
 function saveNow(){clearTimeout(saveT);try{fs.writeFileSync(STATE_FILE,JSON.stringify(state))}catch(e){log('save error:',e.message)}}
 
 const clients=new Map(),tokenWs=new Map(),leaves=new Map(),reqs=new Map(),queue=new Map();
 const fails=new Map(),bursts=new Map();
-const fishRooms=new Map();
-const chessRooms=new Map();
+const fishRooms=new Map(),chessRooms=new Map();
 const uid=(n=8)=>nodeCrypto.randomBytes(n).toString('hex');
 const log=(...a)=>console.log(new Date().toISOString(),...a);
 const dmIdFor=(a,b)=>nodeCrypto.createHash('sha1').update([a,b].sort().join('|')).digest('hex').slice(0,12);
@@ -196,11 +104,32 @@ function tagsFor(a){
  for(const t of a.tags||[]){if(!t||!t.name)continue;if(t.until&&t.until<=now)continue;out.push(t)}
  return out;
 }
+function validLevel(lv){
+ if(!lv||typeof lv!=='object')return null;
+ const name=String(lv.name||'').trim().slice(0,24);
+ if(name.length<2)return null;
+ const len=Math.round(Number(lv.len)||0);
+ if(len<24||len>600)return null;
+ const speed=Math.min(1.6,Math.max(.7,Number(lv.speed)||1));
+ if(!Array.isArray(lv.obj)||lv.obj.length>500)return null;
+ const obj=[];const used=new Set();
+ for(const o of lv.obj){
+  if(!Array.isArray(o)||o.length<2)return null;
+  const x=Math.round(Number(o[0])),t=Math.round(Number(o[1])),h=Math.min(3,Math.max(1,Math.round(Number(o[2])||1)));
+  if(!(x>=6&&x<len-2)||![0,1,2].includes(t)||used.has(x))return null;
+  used.add(x);obj.push(t===1?[x,t,h]:[x,t]);
+ }
+ obj.sort((a,b)=>a[0]-b[0]);
+ return{v:1,name,len,speed,obj};
+}
+function dashPub(l){return{id:l.id,name:l.level.name,nick:l.nick,handle:l.handle,len:l.level.len,speed:l.level.speed,n:l.level.obj.length,level:l.level,ts:l.ts}}
+function dashListFor(t){const mine=state.dash.find(l=>l.token===t);return{t:'dash-list',list:state.dash.map(dashPub),mine:mine?mine.id:null,full:state.dash.length>=DASH_MAX}}
 
 function send(ws,o){if(!ws||ws.readyState!==1)return;const c=clients.get(ws);if(c&&c.key){const p=HC.seal(c.key,o);ws.send(JSON.stringify({e:1,i:p.i,c:p.c}))}else ws.send(JSON.stringify(o))}
 function recv(c,d){if(!c.key)return d;if(!d.e)return null;try{return HC.open(c.key,d)}catch(e){return null}}
 const bcast=(o,except)=>{for(const[ws,c]of clients)if(ws!==except&&c.nick)send(ws,o)};
 const event=(kind,nick)=>bcast({t:'event',kind,nick});
+function dashBroadcast(){for(const[ws,c]of clients)if(c.nick)send(ws,dashListFor(c.token))}
 
 function issueCaptcha(ws,c,reason){const cid=uid(6);c.chal={id:cid,at:Date.now()};c.captchaOk=false;send(ws,{t:'captcha',reason,cid})}
 function burstCheck(token){const now=Date.now();let a=bursts.get(token)||[];a=a.filter(t=>now-t<15000);a.push(now);bursts.set(token,a);return a.length>5}
@@ -221,7 +150,6 @@ function deliver(chat,frame,exceptToken){
   const ws=tokenWs.get(t);if(ws)send(ws,frame);
  }
 }
-
 function usersFor(vt){const out=[];for(const c of clients.values())if(c.nick){const id=dmIdFor(vt,c.token);const a=accByToken(c.token);out.push({id:c.id,nick:c.nick,username:c.username||'',avatar:(a&&a.avatar)||'',desc:(a&&a.desc)||'',pub:(a&&a.pub)||null,tags:tagsFor(a),dm:state.dms[id]?id:null})}return out}
 function dmsFor(t){return Object.values(state.dms).filter(d=>d.tokens.includes(t)).map(d=>{const pt=peerOf(d,t);const pa=accByToken(pt);return{id:d.id,peerNick:(pa&&pa.nick)||state.users[pt]||'?',peerUsername:(pa&&pa.username)||'',peerAvatar:(pa&&pa.avatar)||'',peerDesc:(pa&&pa.desc)||'',peerPub:(pa&&pa.pub)||null,peerTags:tagsFor(pa),peerOnline:tokenWs.has(pt)}})}
 function channelsFor(t){return Object.values(state.channels).map(ch=>{
@@ -237,17 +165,16 @@ function syncOne(ws){const c=clients.get(ws);if(!c||!c.nick)return;send(ws,{t:'s
 function syncAll(){for(const ws of clients.keys())syncOne(ws)}
 function tailPush(chat,frame){let a=state.dmTail[chat];if(!a){a=[];state.dmTail[chat]=a}a.push(frame);while(a.length>TAIL)a.shift();save()}
 function directory(){return Object.values(state.accounts).map(a=>({handle:handleOf(a),nick:a.nick,username:a.username||'',avatar:a.avatar||'',desc:a.desc||'',tags:tagsFor(a),online:tokenWs.has(a.token),admin:(a.username||'').toLowerCase()===ADMIN_UN}))}
-function youPayload(c,acc){return{id:c.id,nick:acc.nick,username:acc.username||'',avatar:acc.avatar||'',desc:acc.desc||'',admin:c.admin,verified:!!state.verified[acc.token],tags:tagsFor(acc)}}
+function youPayload(c,acc){return{id:c.id,nick:acc.nick,username:acc.username||'',avatar:acc.avatar||'',desc:acc.desc||'',admin:c.admin,verified:!!state.verified[acc.token],tags:tagsFor(acc),skins:acc.skins||['classic'],skin:acc.skin||'classic'}}
 
-/* fishing rooms */
 function fishMember(t){const a=accByToken(t);return a?{handle:handleOf(a),nick:a.nick}:{handle:t,nick:'?'}}
 function fishSync(room){const r=fishRooms.get(room);if(!r)return;const msg={t:'fish-sync',room,members:[...r.members].map(fishMember)};for(const t of r.members){const ws=tokenWs.get(t);if(ws)send(ws,msg)}}
 function fishLeave(t,room){const r=fishRooms.get(room);if(!r)return;r.members.delete(t);r.invited.delete(t);if(!r.members.size){fishRooms.delete(room);return}fishSync(room)}
 function fishLeaveAll(t){for(const[room,r]of fishRooms){if(r.members.has(t)||r.invited.has(t))fishLeave(t,room)}}
 
-/* chess rooms */
 function chInit(){const b=Array(64).fill(null);const back=['r','n','b','q','k','b','n','r'];for(let i=0;i<8;i++){b[i]={t:back[i],c:'b'};b[8+i]={t:'p',c:'b'};b[48+i]={t:'p',c:'w'};b[56+i]={t:back[i],c:'w'}}return{b,turn:'w',cr:{wk:1,wq:1,bk:1,bq:1},ep:-1,hidden:[],over:null,last:null,n:0,taint:0}}
-function chPlayers(r){return{w:r.p.w?{nick:r.p.w.nick}:null,b:r.p.b?{nick:r.p.b.nick}:null}}
+function seatInfo(seat){if(!seat)return null;const a=accByToken(seat.token);return{nick:seat.nick,skin:(a&&a.skin)||'classic'}}
+function chPlayers(r){return{w:seatInfo(r.p.w),b:seatInfo(r.p.b)}}
 function chIsMember(r,t){return(r.p.w&&r.p.w.token===t)||(r.p.b&&r.p.b.token===t)}
 function chSideOf(r,t){return r.p.w&&r.p.w.token===t?'w':(r.p.b&&r.p.b.token===t?'b':null)}
 function chSync(room,exceptToken){const r=chessRooms.get(room);if(!r)return;const msg={t:'chess-state',room,st:r.st,players:chPlayers(r)};for(const seat of[r.p.w,r.p.b]){if(!seat||seat.token===exceptToken)continue;const ws=tokenWs.get(seat.token);if(ws)send(ws,msg)}}
@@ -258,11 +185,11 @@ function drop(ws){const c=clients.get(ws);if(!c)return;clients.delete(ws);if(!c.
 
 const server=http.createServer((req,res)=>{const url=(req.url||'/').split('?')[0];
 if(url==='/'||url==='/index.html'){fs.readFile(INDEX,(err,data)=>{if(err){res.writeHead(500,{'Content-Type':'text/plain; charset=utf-8'});res.end('index.html не найден');return}res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});res.end(data)});return}
-if(url==='/healthz'){let q=0;for(const a of queue.values())q+=a.length;res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify({ok:true,v:'0.55',online:tokenWs.size,accounts:Object.keys(state.accounts).length,fishRooms:fishRooms.size,chessRooms:chessRooms.size,channels:Object.values(state.channels).filter(c=>kindOf(c)==='channel').length,groups:Object.values(state.channels).filter(c=>kindOf(c)==='group').length,dms:Object.keys(state.dms).length,queued:q,uptime:Math.round(process.uptime())}));return}
+if(url==='/healthz'){let q=0;for(const a of queue.values())q+=a.length;res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify({ok:true,v:'0.60',online:tokenWs.size,accounts:Object.keys(state.accounts).length,chessRooms:chessRooms.size,dashOpen:state.dash.length,dms:Object.keys(state.dms).length,queued:q,uptime:Math.round(process.uptime())}));return}
 if(url==='/favicon.ico'){res.writeHead(204);res.end();return}
 res.writeHead(404,{'Content-Type':'text/plain; charset=utf-8'});res.end('404')});
 
-const wss=new WebSocketServer({server,path:'/ws',maxPayload:64*1024});
+const wss=new WebSocketServer({server,path:'/ws',maxPayload:96*1024});
 wss.on('connection',ws=>{
 const pair=HC.gen();
 clients.set(ws,{nick:null,username:null,id:null,token:null,admin:false,alive:true,buckets:10,refill:Date.now(),pair,key:null,chal:null,captchaOk:false});
@@ -292,12 +219,13 @@ if(!token||!NICK_RE.test(nick)||(username&&!UNAME_RE.test(username))||pw.length<
 if(state.byToken[token]){send(ws,{t:'err',code:'already-setup'});return}
 const handle=(username||nick).toLowerCase();
 if(state.accounts[handle]){send(ws,{t:'err',code:'handle-taken'});return}
+if(username&&state.accounts[nick.toLowerCase()]&&state.accounts[nick.toLowerCase()].username){send(ws,{t:'err',code:'handle-taken'});return}
 if(!state.verified[token]&&!c.captchaOk){issueCaptcha(ws,c,'first');return}
 const salt=nodeCrypto.randomBytes(16).toString('hex');
-const acc={hash:hashPw(pw,salt),salt,token,nick,username,avatar:typeof d.avatar==='string'?d.avatar.slice(0,8):'',desc:typeof d.desc==='string'?d.desc.slice(0,140):'',pub:d.pub,priv:d.priv,invites:[],tags:[],created:Date.now()};
+const acc={hash:hashPw(pw,salt),salt,token,nick,username,avatar:typeof d.avatar==='string'?d.avatar.slice(0,8):'',desc:typeof d.desc==='string'?d.desc.slice(0,140):'',pub:d.pub,priv:d.priv,invites:[],tags:[],skins:['classic'],skin:'classic',created:Date.now()};
 state.accounts[handle]=acc;state.byToken[token]=handle;delete state.users[token];
 state.verified[token]=Date.now();fails.delete(handle);save();
-log('account: '+handle);
+log('register: '+handle);
 doJoin(ws,c,acc,token,nick,username);return}
 
 if(d.t==='join'){
@@ -306,8 +234,9 @@ const nick=typeof d.nick==='string'?d.nick.trim().replace(/\s+/g,' '):'';
 const username=typeof d.username==='string'?d.username.trim().replace(/^@/,'').replace(/\s+/g,''):'';
 const token=typeof d.token==='string'&&/^[\w-]{8,64}$/.test(d.token)?d.token:null;
 const pw=typeof d.password==='string'?d.password:'';
+const loginMode=d.mode==='login';
 if(!NICK_RE.test(nick)||(username&&!UNAME_RE.test(username))){send(ws,{t:'err',code:'bad-nick'});return}
-if(token&&state.byToken[token]){
+if(!loginMode&&token&&state.byToken[token]){
  const acc=accByToken(token);
  if((!state.verified[token]||burstCheck(token))&&!c.captchaOk){issueCaptcha(ws,c,state.verified[token]?'suspicion':'first');return}
  doJoin(ws,c,acc,token,acc.nick,acc.username||'');return}
@@ -316,10 +245,11 @@ const acc=state.accounts[handle];
 if(acc){
  const f=fails.get(handle)||0;
  if((!state.verified[acc.token]||f>=3||burstCheck(acc.token))&&!c.captchaOk){issueCaptcha(ws,c,f>=3?'suspicion':'first');return}
- if(!pw){send(ws,{t:'need-password'});return}
+ if(!pw){send(ws,{t:'need-password',handle});return}
  if(!verifyPw(pw,acc)){fails.set(handle,f+1);send(ws,{t:'err',code:'bad-password'});return}
  fails.delete(handle);
  doJoin(ws,c,acc,acc.token,acc.nick,acc.username||'');return}
+if(loginMode){send(ws,{t:'err',code:'no-account'});return}
 const legacy=!!(token&&state.users[token]);
 if(legacy&&token&&!state.verified[token]&&!c.captchaOk){issueCaptcha(ws,c,'first');return}
 send(ws,{t:'setup-required',legacy,havePw:pw.length>=4});return}
@@ -329,6 +259,47 @@ function rate(){const now=Date.now();c.buckets=Math.min(10,c.buckets+(now-c.refi
 function blocked(chat){const r=restrAt(chat,c.token);if(r){send(ws,{t:'err',code:r.type==='ban'?'banned':'muted',chat,until:r.until,reason:r.reason||''});return true}return false}
 
 if(d.t==='dir'){send(ws,{t:'dir',list:directory()});return}
+
+if(d.t==='skin-buy'||d.t==='skin-equip'){
+const acc=accByToken(c.token);if(!acc)return;
+const id=String(d.id||'');
+if(!SKINS.hasOwnProperty(id)){send(ws,{t:'cmd-err',text:'Нет такого скина'});return}
+acc.skins=acc.skins||['classic'];
+if(d.t==='skin-buy'&&!acc.skins.includes(id))acc.skins.push(id);
+if(!acc.skins.includes(id)){send(ws,{t:'cmd-err',text:'Сначала купи скин'});return}
+acc.skin=id;save();
+send(ws,{t:'skin-ok',skins:acc.skins,skin:acc.skin,bought:d.t==='skin-buy'?id:null});
+for(const[room,r]of chessRooms){if(chIsMember(r,c.token))chSync(room)}
+return}
+
+if(d.t==='dash'){
+const a=d.a;
+if(a==='list'){send(ws,dashListFor(c.token));return}
+if(a==='pub'){
+ const lv=validLevel(d.level);
+ if(!lv){send(ws,{t:'cmd-err',text:'Уровень битый: имя 2–24, длина 24–600, до 500 объектов, без дублей клеток'});return}
+ if(state.dash.some(l=>l.token===c.token)){send(ws,{t:'cmd-err',text:'С аккаунта можно опубликовать только 1 уровень. Сними старый.'});return}
+ if(state.dash.length>=DASH_MAX){send(ws,{t:'cmd-err',text:'Открытых уровней уже '+DASH_MAX+' — мест нет'});return}
+ const rec={id:uid(5),token:c.token,handle:handleOf(accByToken(c.token)||{}),nick:c.nick,level:lv,ts:Date.now()};
+ state.dash.push(rec);save();dashBroadcast();
+ send(ws,{t:'cmd-ok',text:'«'+lv.name+'» опубликован ('+state.dash.length+'/'+DASH_MAX+')'});
+ log('dash pub '+rec.id+' by '+c.nick);return}
+if(a==='unpub'){
+ const i=state.dash.findIndex(l=>l.token===c.token);
+ if(i<0){send(ws,{t:'cmd-err',text:'У тебя нет опубликованного уровня'});return}
+ const nm=state.dash[i].level.name;state.dash.splice(i,1);save();dashBroadcast();
+ send(ws,{t:'cmd-ok',text:'«'+nm+'» снят с публикации'});return}
+if(a==='share'){
+ const lv=validLevel(d.level);
+ if(!lv){send(ws,{t:'cmd-err',text:'JSON уровня битый'});return}
+ const tt=tokenByHandle(d.to);
+ if(!tt){send(ws,{t:'cmd-err',text:'Не нашёл пользователя'});return}
+ if(tt===c.token){send(ws,{t:'cmd-err',text:'Себе отправлять нельзя'});return}
+ const tw=tokenWs.get(tt);
+ if(!tw){send(ws,{t:'cmd-err',text:'Друг сейчас офлайн'});return}
+ send(tw,{t:'dash-level',fromNick:c.nick,level:lv});
+ send(ws,{t:'cmd-ok',text:'«'+lv.name+'» отправлен · '+String(d.to)});return}
+return}
 
 if(d.t==='fish'){
  const a=d.a;
@@ -342,8 +313,7 @@ if(d.t==='fish'){
   const tt=tokenByHandle(d.to);if(!tt){send(ws,{t:'cmd-err',text:'Не нашёл пользователя'});return}
   if(r.members.has(tt)){send(ws,{t:'cmd-err',text:'Уже на причале'});return}
   const tw=tokenWs.get(tt);if(!tw){send(ws,{t:'cmd-err',text:'Друг сейчас офлайн'});return}
-  r.invited.add(tt);
-  send(tw,{t:'fish-invite',room:r.id,fromNick:c.nick});
+  r.invited.add(tt);send(tw,{t:'fish-invite',room:r.id,fromNick:c.nick});
   send(ws,{t:'cmd-ok',text:'Приглашение отправлено · '+d.to});return}
  if(a==='accept'){
   const r=fishRooms.get(d.room);
@@ -374,8 +344,7 @@ if(d.t==='chess'){
   const tt=tokenByHandle(d.to);if(!tt){send(ws,{t:'cmd-err',text:'Не нашёл пользователя'});return}
   if(chIsMember(r,tt)){send(ws,{t:'cmd-err',text:'Уже в партии'});return}
   const tw=tokenWs.get(tt);if(!tw){send(ws,{t:'cmd-err',text:'Друг сейчас офлайн'});return}
-  r.invited.add(tt);
-  send(tw,{t:'chess-invite',room:r.id,fromNick:c.nick});
+  r.invited.add(tt);send(tw,{t:'chess-invite',room:r.id,fromNick:c.nick});
   send(ws,{t:'cmd-ok',text:'Приглашение отправлено · '+d.to});return}
  if(a==='accept'){
   const r=chessRooms.get(d.room);
@@ -695,6 +664,6 @@ for(const[id,r]of fishRooms){for(const t of[...r.invited]){if(!tokenWs.has(t))r.
 for(const[id,r]of chessRooms){for(const t of[...r.invited]){if(!tokenWs.has(t))r.invited.delete(t)}if((!r.p.w&&!r.p.b)||now-r.created>7200000)chessRooms.delete(id)}
 if(changed){save();syncAll()}
 },5000);
-server.listen(PORT,()=>log('Helm7Caht v0.55 → http://0.0.0.0:'+PORT));
+server.listen(PORT,()=>log('Helm7Caht v0.60 → http://0.0.0.0:'+PORT));
 function shutdown(){clearInterval(hb);clearInterval(rex);for(const p of leaves.values())clearTimeout(p.timer);for(const r of reqs.values())clearTimeout(r.timer);saveNow();for(const ws of clients.keys()){try{ws.close(1001,'shutdown')}catch(e){}}server.close(()=>process.exit(0));setTimeout(()=>process.exit(0),1500)}
 process.on('SIGINT',shutdown);process.on('SIGTERM',shutdown);
