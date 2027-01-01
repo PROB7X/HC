@@ -432,6 +432,7 @@ footer{padding:6px 12px calc(10px + env(safe-area-inset-bottom));position:relati
 .chPlayer .caps svg{width:16px;height:16px}
 .chPlayer .adv{color:#ffd23d;font-size:11px;font-weight:900}
 #chBoard{position:relative;width:320px;height:320px;flex:0 0 auto;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);border-radius:12px;overflow:hidden;border:2px solid #3a4470;box-shadow:0 18px 50px rgba(0,0,0,.55),0 0 0 1px rgba(124,92,255,.25),0 0 40px rgba(124,92,255,.12)}
+#chBoard.armed .chsq{cursor:crosshair}
 .chsq{position:relative;display:grid;place-items:center;cursor:pointer;min-width:0;min-height:0}
 .chsq.l{background:#3d477a}.chsq.d{background:#20264c}
 .chsq .coord{position:absolute;font-size:8.5px;font-weight:800;color:rgba(200,212,255,.5);pointer-events:none}
@@ -440,6 +441,11 @@ footer{padding:6px 12px calc(10px + env(safe-area-inset-bottom));position:relati
 .chsq.sel{box-shadow:inset 0 0 0 3px #28e0ff,inset 0 0 18px rgba(40,224,255,.35)}
 .chsq.chk{animation:chkPulse .9s ease-in-out infinite}
 @keyframes chkPulse{0%,100%{box-shadow:inset 0 0 0 99px rgba(255,60,80,.28)}50%{box-shadow:inset 0 0 0 99px rgba(255,60,80,.5)}}
+.chsq.mated{animation:matedPulse .8s ease-in-out infinite}
+@keyframes matedPulse{0%,100%{box-shadow:inset 0 0 0 99px rgba(255,40,60,.55),inset 0 0 22px rgba(255,40,60,.9)}50%{box-shadow:inset 0 0 0 99px rgba(255,40,60,.8),inset 0 0 34px rgba(255,60,80,1)}}
+.chsq .skull{position:absolute;top:2px;right:3px;font-size:13px;z-index:3;pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.8))}
+.chsq.hintA{box-shadow:inset 0 0 0 3px #28e0ff,inset 0 0 16px rgba(40,224,255,.5)}
+.chsq.hintB{box-shadow:inset 0 0 0 3px #ffd23d,inset 0 0 16px rgba(255,210,61,.55)}
 .chsq .dot{position:absolute;width:26%;height:26%;border-radius:50%;background:rgba(61,220,132,.75);box-shadow:0 0 10px rgba(61,220,132,.6);pointer-events:none}
 .chsq .ring{position:absolute;inset:6%;border-radius:50%;border:3px solid rgba(61,220,132,.85);box-shadow:0 0 12px rgba(61,220,132,.5);pointer-events:none}
 .chp{width:88%;height:88%;display:grid;place-items:center;pointer-events:none;position:relative}
@@ -451,6 +457,17 @@ footer{padding:6px 12px calc(10px + env(safe-area-inset-bottom));position:relati
 .chburst{position:absolute;inset:0;pointer-events:none;z-index:2}
 .chburst i{position:absolute;left:50%;top:50%;width:5px;height:5px;border-radius:50%;background:#ffd23d;animation:chPart .5s ease-out forwards}
 @keyframes chPart{to{transform:translate(var(--dx),var(--dy)) scale(.2);opacity:0}}
+.hintArrow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
+.matRibbon{position:absolute;top:8px;left:50%;transform:translateX(-50%) rotate(-2deg);z-index:4;pointer-events:none;font-weight:900;font-size:15px;letter-spacing:.22em;padding:5px 16px;border-radius:9px;border:2px solid;backdrop-filter:blur(2px)}
+.matRibbon.mate{color:#fff;background:rgba(200,20,40,.85);border-color:#ff5c6c;box-shadow:0 6px 22px rgba(255,40,60,.5)}
+.matRibbon.stale{color:#eef1ff;background:rgba(60,70,120,.85);border-color:#8a93c8}
+.matRibbon.resign{color:#ffd9a0;background:rgba(120,70,20,.85);border-color:#ffb020}
+.matRibbon.check{color:#ffd9a0;background:rgba(140,90,10,.8);border-color:#ffb020;font-size:12px;padding:3px 12px;letter-spacing:.18em}
+.stampFlash{position:absolute;inset:0;display:grid;place-items:center;z-index:5;pointer-events:none}
+.stampFlash b{font-size:56px;font-weight:900;letter-spacing:.18em;color:#fff;padding:10px 26px;border:4px solid #ff5c6c;border-radius:14px;background:rgba(180,15,35,.82);transform:rotate(-8deg);box-shadow:0 20px 60px rgba(255,40,60,.55);animation:stampIn 2.2s ease-out forwards}
+@keyframes stampIn{0%{opacity:0;transform:rotate(-8deg) scale(2.2)}12%{opacity:1;transform:rotate(-8deg) scale(1)}75%{opacity:1}100%{opacity:0;transform:rotate(-8deg) scale(.94)}}
+.mikaTag{position:absolute;left:10px;bottom:8px;z-index:4;font-size:11px;font-weight:700;letter-spacing:.06em;color:rgba(255,128,181,.6);text-shadow:0 1px 3px rgba(0,0,0,.6);pointer-events:none;animation:mika 1.9s ease-out forwards}
+@keyframes mika{0%{opacity:0;transform:translateY(4px)}15%{opacity:.75}70%{opacity:.5}100%{opacity:0;transform:translateY(-10px)}}
 .chSide{width:300px;flex:0 0 300px;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding-right:2px}
 .chCard{border:1px solid var(--line);border-radius:14px;background:#0d1330;padding:12px;display:flex;flex-direction:column;gap:8px}
 .chCard h4{margin:0;font-size:10px;font-weight:900;letter-spacing:.16em;color:var(--mut);text-transform:uppercase}
@@ -472,6 +489,8 @@ footer{padding:6px 12px calc(10px + env(safe-area-inset-bottom));position:relati
 .chTool:hover{border-color:#ffd23d}
 .chTool.on{background:linear-gradient(135deg,#ffd23d,#ff9a3d);color:#2a1000;border-color:transparent;box-shadow:0 4px 14px rgba(255,190,60,.35)}
 .chTool.full{grid-column:1/-1}
+.chTool.ai{border-color:rgba(40,224,255,.45);color:#9fe8ff;background:linear-gradient(160deg,rgba(40,224,255,.1),rgba(124,92,255,.08))}
+.chTool.ai:hover{border-color:#28e0ff}
 .chPick{display:flex;gap:4px;flex-wrap:wrap}
 .chPick button{width:36px;height:36px;border-radius:9px;border:1px solid var(--line);background:#141c3a;cursor:pointer;display:grid;place-items:center;padding:3px}
 .chPick button svg{width:100%;height:100%}
@@ -484,13 +503,16 @@ footer{padding:6px 12px calc(10px + env(safe-area-inset-bottom));position:relati
 #chAdmFab:active{transform:scale(.92)}
 #chAdmFab.on{animation:admPulse 1.6s ease-in-out infinite;box-shadow:0 0 0 3px rgba(255,210,61,.45),0 10px 30px rgba(255,190,60,.55)}
 @keyframes admPulse{50%{transform:scale(1.07)}}
-#chAdmPanel{position:absolute;right:14px;bottom:78px;z-index:6;width:min(320px,calc(100vw - 28px));max-height:min(440px,62vh);overflow-y:auto;border:1px solid rgba(255,210,61,.5);border-radius:16px;background:linear-gradient(165deg,#1a1f3d,#10142c);box-shadow:0 24px 60px rgba(0,0,0,.6),0 0 30px rgba(255,210,61,.12);padding:12px;display:flex;flex-direction:column;gap:8px;animation:newsIn .22s both}
+#chHintFab{position:absolute;right:14px;bottom:76px;z-index:6;width:52px;height:52px;border-radius:16px;border:none;cursor:pointer;display:grid;place-items:center;color:#04121c;background:linear-gradient(135deg,#28e0ff,#7c5cff);box-shadow:0 10px 30px rgba(40,224,255,.35),0 0 0 1px rgba(40,224,255,.5);transition:transform .15s}
+#chHintFab svg{width:24px;height:24px}
+#chHintFab:active{transform:scale(.92)}
+#chAdmPanel{position:absolute;right:14px;bottom:140px;z-index:6;width:min(320px,calc(100vw - 28px));max-height:min(440px,58vh);overflow-y:auto;border:1px solid rgba(255,210,61,.5);border-radius:16px;background:linear-gradient(165deg,#1a1f3d,#10142c);box-shadow:0 24px 60px rgba(0,0,0,.6),0 0 30px rgba(255,210,61,.12);padding:12px;display:flex;flex-direction:column;gap:8px;animation:newsIn .22s both}
 .chAdmHead{display:flex;align-items:center;gap:8px;color:#ffd23d;font-weight:900;font-size:11px;letter-spacing:.12em;text-transform:uppercase}
 .chAdmHead .svgic{width:15px;height:15px}
 .chAdmHead b{flex:1;min-width:0}
 .chAdmHead .ibtn{height:28px;min-width:28px;padding:0 6px}
 .chAdmHead .ibtn svg{width:13px;height:13px}
-.chOverlay{position:absolute;inset:0;z-index:5;display:grid;place-items:center;background:rgba(5,7,18,.78);backdrop-filter:blur(5px);animation:in .25s both}
+.chOverlay{position:absolute;inset:0;z-index:7;display:grid;place-items:center;background:rgba(5,7,18,.78);backdrop-filter:blur(5px);animation:in .25s both}
 .chOverCard{width:min(340px,90%);border:1px solid transparent;border-radius:18px;padding:22px;text-align:center;background:linear-gradient(160deg,#141b3d,#0b0f26) padding-box,var(--grad) border-box;box-shadow:0 24px 60px rgba(0,0,0,.6);display:flex;flex-direction:column;gap:10px;animation:newsIn .35s cubic-bezier(.2,.9,.3,1.2) both}
 .chOverCard .big{font-size:44px;line-height:1}
 .chOverCard h3{margin:0;font-size:20px;font-weight:900}
@@ -510,6 +532,7 @@ footer{padding:6px 12px calc(10px + env(safe-area-inset-bottom));position:relati
 .bcard h3{margin:0;font-size:15px;font-weight:900}
 .bcard small{color:var(--mut);font-size:10.5px;display:block}
 .bcard .bt2{font-size:12.5px;color:var(--mut);line-height:1.5}
+.bcard .breason{font-size:12px;color:#ffd9a0;background:rgba(255,176,32,.08);border:1px dashed rgba(255,176,32,.4);border-radius:10px;padding:8px 10px;line-height:1.45}
 .bstep{display:flex;gap:8px}
 .bstep button{flex:1;padding:14px 6px;border-radius:12px;border:1px solid var(--line);background:#10173a;font-size:30px;cursor:pointer}
 .bstep button:hover{border-color:#3ddc84;transform:translateY(-2px)}
@@ -548,7 +571,7 @@ footer{padding:6px 12px calc(10px + env(safe-area-inset-bottom));position:relati
       <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>группы</span>
       <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="12" rx="4"/><path d="M7 11v4M5 13h4"/><circle cx="16" cy="12" r="1" fill="currentColor"/><circle cx="18.5" cy="14" r="1" fill="currentColor"/></svg>GameBot</span>
     </div>
-    <button id="gateVer" type="button" class="foot link">v0.56 · что нового?</button>
+    <button id="gateVer" type="button" class="foot link">v0.57 · что нового?</button>
   </div>
 </div>
 <div id="app" hidden>
@@ -629,6 +652,7 @@ footer{padding:6px 12px calc(10px + env(safe-area-inset-bottom));position:relati
       </div>
       <div class="chSide" id="chSide"></div>
     </div>
+    <button id="chHintFab" type="button" hidden title="Подсказка ИИ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 1 4 10.5c-.8.7-1 1.5-1 2.5h-6c0-1-.2-1.8-1-2.5A6 6 0 0 1 12 3z"/></svg></button>
     <button id="chAdmFab" type="button" hidden title="Панель владельца"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 18h20"/><path d="M4 18l-1-9 5.5 4L12 6l3.5 7L21 9l-1 9z"/></svg></button>
     <div id="chAdmPanel" hidden></div>
     <div class="chOverlay" id="chOver" hidden><div class="chOverCard" id="chOverCard"></div></div>
@@ -662,7 +686,7 @@ footer{padding:6px 12px calc(10px + env(safe-area-inset-bottom));position:relati
     <div class="gbModal" id="fhLogM" hidden><div class="gbPanel"><h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>Журнал улова</h3><div class="hintline" style="padding:0" id="logStats"></div><div id="logList" style="display:flex;flex-direction:column;gap:2px"></div><button class="mini wide" id="fhLogClose" type="button">Закрыть</button></div></div>
   </div>
 </div>
-<div id="news" hidden><div class="ncard"><div class="nhead"><div class="nic"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.1 6.9L21 11l-6.9 2.1L12 20l-2.1-6.9L3 11l6.9-2.1z"/><path d="M19 2.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z" opacity=".75"/></svg></div><div class="ntitle"><h3>Что нового</h3><div class="nver"><b id="nverB">v0.56</b><span>обновление установлено</span></div></div><button id="nclose" type="button" class="ibtn" title="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18"/><path d="M6 6l12 12"/></svg></button></div><div class="nbody" id="nbody"></div><div class="nfoot"><button id="nok" type="button" class="nok">Понятно</button></div></div></div>
+<div id="news" hidden><div class="ncard"><div class="nhead"><div class="nic"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.1 6.9L21 11l-6.9 2.1L12 20l-2.1-6.9L3 11l6.9-2.1z"/><path d="M19 2.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z" opacity=".75"/></svg></div><div class="ntitle"><h3>Что нового</h3><div class="nver"><b id="nverB">v0.57</b><span>обновление установлено</span></div></div><button id="nclose" type="button" class="ibtn" title="Закрыть"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18"/><path d="M6 6l12 12"/></svg></button></div><div class="nbody" id="nbody"></div><div class="nfoot"><button id="nok" type="button" class="nok">Понятно</button></div></div></div>
 <div id="ctx" hidden></div>
 <div id="toasts"></div>
 <noscript><div style="position:fixed;inset:0;z-index:99;display:grid;place-items:center;background:#070b18;color:#eef1ff">Нужен JavaScript</div></noscript>
@@ -731,7 +755,7 @@ const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 const lsDel=k=>{try{localStorage.removeItem(k)}catch(e){}};
 const NICK_RE=/^[A-Za-zА-Яа-яЁё0-9_\-. ]{2,24}$/;
 const UNAME_RE=/^[A-Za-z0-9_]{3,20}$/;
-const APP_VERSION='0.56';
+const APP_VERSION='0.57';
 const SV='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">';
 const I={
 chat:SV+'<path d="M21 11.5a8.38 8.38 0 0 1-8.5 8.5 8.5 8.5 0 0 1-3.8-.9L3 21l1.9-5.7a8.5 8.5 0 1 1 16.1-3.8z"/></svg>',
@@ -762,6 +786,7 @@ shield:SV+'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
 eye:SV+'<path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/>',
 move:SV+'<path d="M5 9l-3 3 3 3"/><path d="M9 5l3-3 3 3"/><path d="M15 19l-3 3-3-3"/><path d="M19 9l3 3-3 3"/><path d="M2 12h20"/><path d="M12 2v20"/>',
 crown:SV+'<path d="M2 18h20"/><path d="M4 18l-1-9 5.5 4L12 6l3.5 7L21 9l-1 9z"/>',
+bulb:SV+'<path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 1 4 10.5c-.8.7-1 1.5-1 2.5h-6c0-1-.2-1.8-1-2.5A6 6 0 0 1 12 3z"/>',
 robot:SV+'<rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V4"/><circle cx="12" cy="3" r="1"/><circle cx="9" cy="13" r="1.2" fill="currentColor"/><circle cx="15" cy="13" r="1.2" fill="currentColor"/><path d="M9 17h6"/>',
 pad:SV+'<rect x="2" y="7" width="20" height="12" rx="4"/><path d="M7 11v4M5 13h4"/><circle cx="16" cy="12" r="1" fill="currentColor"/><circle cx="18.5" cy="14" r="1" fill="currentColor"/></svg>',
 spark:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.1 6.9L21 11l-6.9 2.1L12 20l-2.1-6.9L3 11l6.9-2.1z"/><path d="M19 2.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z" opacity=".75"/></svg>'
@@ -770,17 +795,19 @@ function icn(n,s){const sp=el('span','svgic');sp.innerHTML=I[n]||'';if(s){sp.sty
 function brightHex(h,f){const n=parseInt(h.slice(1),16);let r=n>>16&255,g=n>>8&255,b=n&255;r=Math.round(r+(255-r)*f);g=Math.round(g+(255-g)*f);b=Math.round(b+(255-b)*f);return'#'+((1<<24)+(r<<16)+(g<<8)+b).toString(16).slice(1)}
 function tagChip(t){const sp=el('span','tagchip');sp.textContent=t.name;let hex=(t.color||'#7c5cff');if(!/^#[0-9a-fA-F]{6}$/.test(hex))hex='#7c5cff';const n=parseInt(hex.slice(1),16);const lum=((n>>16&255)*.299+(n>>8&255)*.587+(n&255)*.114)/255;sp.style.color=lum<.5?brightHex(hex,.5):hex;sp.style.borderColor=hex;sp.style.background=hex+'26';sp.title=(t.by?'выдал '+t.by:'системный тэг')+(t.until?' · до '+new Date(t.until).toLocaleString('ru-RU'):' · навсегда');return sp}
 const CHANGELOG=[
+{v:'0.57',date:'1 января',items:[
+{i:'crown',tag:'fix',t:'Ходы сразу',d:'Партия с ботом стартует автоматически — можно ходить прямо с входа. Бот отвечает мгновенно, ход соперника онлайн появляется без задержки.'},
+{i:'alert',tag:'fix',t:'Мат теперь видно',d:'Король под красной подсветкой, штамп «МАТ» на доске и экран итога — конец партии не пропустишь.'},
+{i:'move',tag:'imp',t:'Чистая доска',d:'Режим свободной перестановки больше не подсвечивает каждую клетку — только выбранную фигуру.'}
+]},
 {v:'0.56',date:'1 января',items:[
-{i:'crown',tag:'fix',t:'Ровная доска',d:'Шахматное поле всегда квадратное и вписывается в экран — больше не сплющивается.'},
-{i:'pad',tag:'imp',t:'GameBot без поворота',d:'Хаб и шахматы работают вертикально на телефоне. Поворот экрана нужен только рыбалке.'}
+{i:'crown',tag:'fix',t:'Ровная доска',d:'Шахматное поле всегда квадратное и вписывается в экран.'},
+{i:'pad',tag:'imp',t:'GameBot без поворота',d:'Хаб и шахматы работают вертикально. Поворот экрана нужен только рыбалке.'}
 ]},
 {v:'0.55',date:'1 января',items:[
-{i:'crown',tag:'new',t:'Шахматы в GameBot',d:'Полные правила: рокировка, взятие на проходе, превращение пешки, подсветка ходов, шах и мат. Фигуры нарисованы вручную в стиле приложения.'},
-{i:'robot',tag:'new',t:'Два режима',d:'С ботом — три уровня сложности. Онлайн — позови друга, и он сядет за доску напротив в реальном времени.'},
-{i:'spark',tag:'new',t:'Победа = монеты 🪙',d:'Выигрывай партии и получай монеты в общий кошелёк GameBot — трать их на удочки в рыбалке. Ничья тоже приносит немного.'}
-]},
-{v:'0.52',date:'31 декабря',items:[
-{i:'pad',tag:'new',t:'GameBot · рыбалка',d:'Поверни телефон, выбери игру. Рыбалка на причале на закате, до 4 друзей рядом, монеты, лавка удочек, журнал трофеев.'}
+{i:'crown',tag:'new',t:'Шахматы в GameBot',d:'Полные правила: рокировка, взятие на проходе, превращение пешки, подсветка ходов, шах и мат.'},
+{i:'robot',tag:'new',t:'Два режима',d:'С ботом — три уровня сложности. Онлайн — позови друга за доску в реальном времени.'},
+{i:'spark',tag:'new',t:'Победа = монеты 🪙',d:'Выигрывай партии и получай монеты в общий кошелёк GameBot — трать их на удочки в рыбалке.'}
 ]},
 {v:'0.5',date:'30 декабря',items:[
 {i:'users',tag:'new',t:'Группы, поиск, настройки',d:'Группы где пишут все, поиск сверху, приглашения и одобрение входа.'},
@@ -1153,8 +1180,8 @@ gbFishCard.onclick=()=>startFish();
 gbChessCard.onclick=()=>chOpen();
 function setSoundIcon(){soundBtn.innerHTML=S.sound?I.vol:I.volx;fhSound.innerHTML=S.sound?I.vol:I.volx;chSound.innerHTML=S.sound?I.vol:I.volx}
 /* ===== CHESS ===== */
-const chBoard=$('#chBoard'),chWrap=$('#chWrap'),chSide=$('#chSide'),chCoins=$('#chCoins'),chSound=$('#chSound'),chFlipBtn=$('#chFlip'),chBack=$('#chBack'),chPTop=$('#chPTop'),chPBot=$('#chPBot'),chOver=$('#chOver'),chOverCard=$('#chOverCard'),chPromo=$('#chPromo'),chPromoCard=$('#chPromoCard'),chBotcheck=$('#chBotcheck'),chBcard=$('#chBcard'),chInviteM=$('#chInviteM'),chInviteList=$('#chInviteList'),chInviteClose=$('#chInviteClose'),chAdmFab=$('#chAdmFab'),chAdmPanel=$('#chAdmPanel');
-const CH={mode:null,diff:'normal',G:null,sel:-1,dots:[],flip:false,room:null,side:'w',players:{w:null,b:null},rewarded:false,adminTool:null,addType:'q',addColor:'b',botBusy:false,moves:[],pendingPromo:null,freeFrom:-1,lastSan:null,animSq:-1};
+const chBoard=$('#chBoard'),chWrap=$('#chWrap'),chSide=$('#chSide'),chCoins=$('#chCoins'),chSound=$('#chSound'),chFlipBtn=$('#chFlip'),chBack=$('#chBack'),chPTop=$('#chPTop'),chPBot=$('#chPBot'),chOver=$('#chOver'),chOverCard=$('#chOverCard'),chPromo=$('#chPromo'),chPromoCard=$('#chPromoCard'),chBotcheck=$('#chBotcheck'),chBcard=$('#chBcard'),chInviteM=$('#chInviteM'),chInviteList=$('#chInviteList'),chInviteClose=$('#chInviteClose'),chAdmFab=$('#chAdmFab'),chHintFab=$('#chHintFab'),chAdmPanel=$('#chAdmPanel');
+const CH={mode:null,diff:'normal',G:null,sel:-1,dots:[],flip:false,room:null,side:'w',players:{w:null,b:null},rewarded:false,overShown:false,lastCoins:0,adminTool:null,addType:'q',addColor:'b',botBusy:false,moves:[],pendingPromo:null,freeFrom:-1,lastSan:null,animSq:-1,hint:null};
 const PVAL={p:100,n:320,b:330,r:500,q:900,k:0};
 const PL={k:'Кр',q:'Ф',r:'Л',b:'С',n:'Кн',p:''};
 const TOOL_N={hide:'Спрятать / показать',free:'Ход без правил',add:'Добавить фигуру',del:'Убрать фигуру'};
@@ -1247,15 +1274,14 @@ function chNeg(G,d,a,b){
  for(const m of ms){const v=-chNeg(chMake(G,m),d-1,-b,-a);if(v>best)best=v;if(v>a)a=v;if(a>=b)break}
  return best;
 }
-function chBotPick(){
- const G=CH.G,ms=chAllLegal(G);if(!ms.length)return null;
- const depth=CH.diff==='easy'?1:CH.diff==='hard'?3:2;
- const noise=CH.diff==='easy'?90:CH.diff==='normal'?12:0;
+function chBestMove(G,depth,noise){
+ const ms=chAllLegal(G);if(!ms.length)return null;
  ms.sort((x,y)=>{const vx=G.b[x.to]?PVAL[G.b[x.to].t]:0,vy=G.b[y.to]?PVAL[G.b[y.to].t]:0;return vy-vx});
  let best=null,bv=-1e9;
  for(const m of ms){let v=-chNeg(chMake(G,m),depth-1,-1e9,1e9);if(noise)v+=(Math.random()*2-1)*noise;if(v>bv){bv=v;best=m}}
  return best;
 }
+function chBotPick(){const depth=CH.diff==='easy'?1:CH.diff==='hard'?3:2;const noise=CH.diff==='easy'?90:CH.diff==='normal'?12:0;return chBestMove(CH.G,depth,noise)}
 function chPSVG(t,c){
  const f=c==='w'?'#f3ecd9':'#1a1e30',s=c==='w'?'#7a5a2e':'#8f7bff',d=c==='w'?'#7a5a2e':'#c9bfff';
  const P={
@@ -1284,8 +1310,8 @@ function chSize(){
  chBoard.style.width=size+'px';chBoard.style.height=size+'px';
  chPTop.style.width=size+'px';chPBot.style.width=size+'px';
 }
-function chOpen(){GB.screen='chess';gbOrient();if(!CH.G){CH.G=chInitG();CH.mode=null;CH.side='w';CH.moves=[];CH.rewarded=false;CH.lastSan=null}chRenderAll();beep(600,900)}
-function chResetLocal(){CH.sel=-1;CH.dots=[];CH.freeFrom=-1;CH.adminTool=null;CH.pendingPromo=null;CH.rewarded=false;CH.moves=[];CH.lastSan=null;CH.animSq=-1;chOver.hidden=true;chPromo.hidden=true;chAdmPanel.hidden=true}
+function chOpen(){GB.screen='chess';gbOrient();if(!CH.mode){chStartBot(CH.diff);return}chRenderAll();beep(600,900)}
+function chResetLocal(){CH.sel=-1;CH.dots=[];CH.freeFrom=-1;CH.adminTool=null;CH.pendingPromo=null;CH.rewarded=false;CH.overShown=false;CH.lastCoins=0;CH.moves=[];CH.lastSan=null;CH.animSq=-1;CH.hint=null;chOver.hidden=true;chPromo.hidden=true;chAdmPanel.hidden=true}
 function chStartBot(diff){if(CH.room){wsSend({t:'chess',a:'leave',room:CH.room});CH.room=null}CH.mode='bot';CH.diff=diff||CH.diff;CH.side='w';CH.players={w:{nick:'Ты'},b:{nick:'Бот · '+(CH.diff==='easy'?'лёгкий':CH.diff==='hard'?'сильный':'средний')}};CH.G=chInitG();chResetLocal();chRenderAll();chord([520,660,780],70)}
 function chStartOnline(){if(CH.mode==='bot'||!CH.room){chResetLocal();CH.mode='online';CH.side='w';CH.G=chInitG();CH.players={w:null,b:null};wsSend({t:'chess',a:'open'})}GB.screen='chess';gbOrient();chRenderAll()}
 chBack.onclick=()=>{if(CH.room){wsSend({t:'chess',a:'leave',room:CH.room});CH.room=null}CH.mode=null;CH.G=null;chAdmPanel.hidden=true;GB.screen='hub';gbOrient();beep(500,400)};
@@ -1294,46 +1320,62 @@ chSound.onclick=()=>{S.sound=!S.sound;lsSet('hc.sound',S.sound?'1':'0');setSound
 function chMySide(){return CH.mode==='online'?CH.side:'w'}
 function chCanPlay(){return CH.G&&!CH.G.over&&!CH.botBusy&&(CH.mode==='bot'||(CH.mode==='online'&&CH.players.w&&CH.players.b))}
 function chSyncState(){if(CH.mode==='online'&&CH.room)wsSend({t:'chess',a:'sync',room:CH.room,st:CH.G})}
-function chAdminMut(){CH.G.taint=1;chEndCheck(CH.G);chSyncState();chRenderAll();if(CH.G.over)chFinish();beep(880,660)}
+function chAdminMut(){CH.G.taint=1;CH.hint=null;chEndCheck(CH.G);chSyncState();chRenderAll();if(CH.G.over)chFinish();beep(880,660)}
+/* --- Mika egg --- */
+function chHandleByNick(n){n=(n||'').toLowerCase();if(!n)return'';const d=S.dir.find(p=>(p.nick||'').toLowerCase()===n);if(d)return d.handle;const u=S.users.find(x=>(x.nick||'').toLowerCase()===n);if(u)return(u.username||u.nick||'').toLowerCase();for(const k in PC){const p=PC[k];if(p&&p.nick&&(p.nick||'').toLowerCase()===n)return(p.username||p.nick||'').toLowerCase()}return n}
+function chEggPair(){if(CH.mode!=='online'||!CH.players.w||!CH.players.b)return false;const a=chHandleByNick(CH.players.w.nick),b=chHandleByNick(CH.players.b.nick);return(a==='helm77zx'&&b==='stardl')||(a==='stardl'&&b==='helm77zx')}
+function chMikaMaybe(moverSide){if(!chEggPair())return;const p=CH.players[moverSide];if(!p)return;if(chHandleByNick(p.nick)!=='stardl')return;const t=el('div','mikaTag');t.textContent='Mika Gavnet';chBoard.appendChild(t);setTimeout(()=>t.remove(),2000)}
+/* --- moves --- */
 function chApply(m,remote){
  const before=CH.G;
+ const moverSide=before.turn;
  const N=chMake(before,m);
  const cap=N._cap;delete N._cap;
- CH.G=N;CH.sel=-1;CH.dots=[];CH.animSq=m.to;
+ CH.G=N;CH.sel=-1;CH.dots=[];CH.animSq=m.to;CH.hint=null;
  if(N.last&&N.last.san&&N.last.san!==CH.lastSan){CH.moves.push(N.last.san);CH.lastSan=N.last.san}
  chEndCheck(CH.G);
  if(cap){chBurst(m.to);chord([440,330],60)}else beep(520,620);
  if(chInCheck(CH.G,CH.G.turn)&&!CH.G.over)chord([880,660],80);
  if(!remote&&CH.mode==='online')chSyncState();
  chRenderAll();
+ chMikaMaybe(moverSide);
  if(CH.G.over){chFinish();return}
  if(!remote&&CH.mode==='bot'&&CH.G.turn==='b')chBotMove();
 }
-function chBotMove(){CH.botBusy=true;chRenderAll();setTimeout(()=>{if(!CH.G||CH.mode!=='bot'||CH.G.over){CH.botBusy=false;chRenderAll();return}const m=chBotPick();CH.botBusy=false;if(m)chApply(m,false);else chRenderAll()},380+Math.random()*320)}
-function chBurst(sq){requestAnimationFrame(()=>{const d=CH.flip?63-sq:sq;const cell=chBoard.children[d];if(!cell)return;const b=el('div','chburst');for(let i=0;i<9;i++){const p=el('i');const a=Math.random()*6.28,r=14+Math.random()*20;p.style.setProperty('--dx',Math.cos(a)*r+'px');p.style.setProperty('--dy',Math.sin(a)*r+'px');p.style.background=['#ffd23d','#ff8a3d','#28e0ff'][i%3];b.appendChild(p)}cell.appendChild(b);setTimeout(()=>b.remove(),600)})}
+function chBotMove(){CH.botBusy=true;chRenderAll();setTimeout(()=>{if(!CH.G||CH.mode!=='bot'||CH.G.over){CH.botBusy=false;chRenderAll();return}const m=chBotPick();CH.botBusy=false;if(m)chApply(m,false);else chRenderAll()},120+Math.random()*160)}
+function chBurst(sq){requestAnimationFrame(()=>{const d=CH.flip?63-sq:sq;const cell=chBoard.children[d];if(!cell||!cell.classList||!cell.classList.contains('chsq'))return;const b=el('div','chburst');for(let i=0;i<9;i++){const p=el('i');const a=Math.random()*6.28,r=14+Math.random()*20;p.style.setProperty('--dx',Math.cos(a)*r+'px');p.style.setProperty('--dy',Math.sin(a)*r+'px');p.style.background=['#ffd23d','#ff8a3d','#28e0ff'][i%3];b.appendChild(p)}cell.appendChild(b);setTimeout(()=>b.remove(),600)})}
+function chStamp(text){const s=el('div','stampFlash');const b=el('b');b.textContent=text;s.appendChild(b);chBoard.appendChild(s);setTimeout(()=>s.remove(),2300)}
 function chFinish(){
- if(CH.rewarded)return;CH.rewarded=true;
- const G=CH.G,my=chMySide();
- let coins=0,note='';
- if(G.taint){note='Партия была изменена — без наград'}
- else if((G.n||0)<8){note='Слишком короткая партия — без наград'}
- else if(!G.over.winner){coins=10}
- else if(G.over.winner===my){coins=CH.mode==='bot'?(CH.diff==='easy'?25:CH.diff==='hard'?90:50):60}
- if(coins){FISH.coins+=coins;fishSave();gbCoinsSync()}
+ const G=CH.G;if(!G||!G.over)return;
+ chAdmPanel.hidden=true;CH.hint=null;
+ const my=chMySide();
+ if(!CH.rewarded){
+  CH.rewarded=true;CH.lastCoins=0;let note='';
+  if(G.taint){note='Партия была изменена — без наград'}
+  else if((G.n||0)<8){note='Слишком короткая партия — без наград'}
+  else if(!G.over.winner){CH.lastCoins=10}
+  else if(G.over.winner===my){CH.lastCoins=CH.mode==='bot'?(CH.diff==='easy'?25:CH.diff==='hard'?90:50):60}
+  CH.lastNote=note;
+  if(CH.lastCoins){FISH.coins+=CH.lastCoins;fishSave();gbCoinsSync()}
+ }
  const win=G.over.winner===my,draw=!G.over.winner;
  const big=draw?'🤝':win?'🏆':'💀';
  const title=draw?'Ничья':win?'Победа!':'Поражение';
  const why=G.over.reason==='mate'?(win?'Мат сопернику!':'Мат. Король пал…'):G.over.reason==='stale'?'Пат — ходов нет, шаха нет':G.over.reason==='resign'?(win?'Соперник сдался':'Ты сдался'):'';
- chOverCard.innerHTML='<div class="big">'+big+'</div><h3>'+title+'</h3><div class="why">'+why+'</div>'+(coins?'<div class="coin">+'+coins+' 🪙 в кошелёк GameBot</div>':'<div class="why">'+(note||'В этот раз без монет')+'</div>');
+ chOverCard.innerHTML='<div class="big">'+big+'</div><h3>'+title+'</h3><div class="why">'+why+'</div>'+(CH.lastCoins?'<div class="coin">+'+CH.lastCoins+' 🪙 в кошелёк GameBot</div>':'<div class="why">'+(CH.lastNote||'В этот раз без монет')+'</div>');
  const btns=el('div','chBtns');
  const rem=el('button','chBtn pri');rem.type='button';rem.textContent='Реванш';
- rem.onclick=()=>{chOver.hidden=true;if(CH.mode==='bot')chStartBot(CH.diff);else if(CH.room){CH.rewarded=false;CH.moves=[];CH.lastSan=null;wsSend({t:'chess',a:'rematch',room:CH.room})}};
+ rem.onclick=()=>{chOver.hidden=true;if(CH.mode==='bot')chStartBot(CH.diff);else if(CH.room){CH.rewarded=false;CH.overShown=false;CH.lastCoins=0;CH.moves=[];CH.lastSan=null;wsSend({t:'chess',a:'rematch',room:CH.room})}};
  btns.appendChild(rem);
  const ex=el('button','chBtn');ex.type='button';ex.textContent='К играм';ex.onclick=()=>{chOver.hidden=true;chBack.onclick()};btns.appendChild(ex);
  chOverCard.appendChild(btns);
  chOver.hidden=false;
- if(win)chord([660,880,1100,1320],110);else if(draw)chord([520,520],140);else chord([330,220,160],130);
- if(navigator.vibrate)navigator.vibrate(win?[60,80,60,80,120]:[120]);
+ if(!CH.overShown){
+  CH.overShown=true;
+  chStamp(G.over.reason==='mate'?'МАТ':G.over.reason==='stale'?'ПАТ':'СДАЧА');
+  if(win)chord([660,880,1100,1320],110);else if(draw)chord([520,520],140);else chord([330,220,160],130);
+  if(navigator.vibrate)navigator.vibrate(win?[60,80,60,80,120]:[120]);
+ }
 }
 function chPromoAsk(m){CH.pendingPromo=m;chPromoCard.innerHTML='';for(const t of['q','r','b','n']){const b=el('button');b.type='button';b.innerHTML=chPSVG(t,chMySide());b.onclick=()=>{const pm=Object.assign({},CH.pendingPromo,{promo:t});CH.pendingPromo=null;chPromo.hidden=true;chApply(pm,false)};chPromoCard.appendChild(b)}chPromo.hidden=false;beep(700,900)}
 function chBoardClick(sq){
@@ -1370,16 +1412,20 @@ function chCaps(G){
 function chRenderBoard(){
  const G=CH.G;if(!G)return;
  chBoard.innerHTML='';
- const chkSq=[];if(chInCheck(G,G.turn))chkSq.push(...chKings(G,G.turn));
+ chBoard.classList.toggle('armed',S.admin&&!!CH.adminTool);
+ const chkSq=[];if(!G.over&&chInCheck(G,G.turn))chkSq.push(...chKings(G,G.turn));
+ const mateSq=[];if(G.over&&G.over.reason==='mate'&&G.over.winner){const loser=G.over.winner==='w'?'b':'w';mateSq.push(...chKings(G,loser))}
  const dotSet=new Set(CH.dots.map(m=>m.to));
- const freeTargets=S.admin&&CH.adminTool==='free'&&CH.freeFrom>=0;
  for(let d=0;d<64;d++){
   const sq=CH.flip?63-d:d;
   const r=chR(sq),f=chF(sq);
   const cell=el('div','chsq '+((r+f)%2===0?'l':'d'));
   if(G.last&&(sq===G.last.from||sq===G.last.to))cell.classList.add('last');
-  if(sq===CH.sel||(freeTargets&&sq===CH.freeFrom))cell.classList.add('sel');
+  if(sq===CH.sel||(S.admin&&CH.adminTool==='free'&&sq===CH.freeFrom))cell.classList.add('sel');
   if(chkSq.includes(sq))cell.classList.add('chk');
+  if(mateSq.includes(sq))cell.classList.add('mated');
+  if(CH.hint&&sq===CH.hint.from)cell.classList.add('hintA');
+  if(CH.hint&&sq===CH.hint.to)cell.classList.add('hintB');
   if(f===0){const c=el('span','coord r');c.textContent=8-r;cell.appendChild(c)}
   if(r===7){const c=el('span','coord f');c.textContent='abcdefgh'[f];cell.appendChild(c)}
   const p=G.b[sq];
@@ -1389,14 +1435,27 @@ function chRenderBoard(){
    pc.innerHTML=chPSVG(p.t,p.c);
    cell.appendChild(pc);
   }
-  if(dotSet.has(sq)||freeTargets){
-   const mark=el('span',(p&&!hidden)?'ring':'dot');
-   cell.appendChild(mark);
-  }
+  if(mateSq.includes(sq)){const sk=el('span','skull');sk.textContent='💀';cell.appendChild(sk)}
+  if(dotSet.has(sq)){const mark=el('span',p&&!hidden?'ring':'dot');cell.appendChild(mark)}
   cell.onclick=()=>chBoardClick(sq);
   chBoard.appendChild(cell);
  }
  CH.animSq=-1;
+ if(G.over){
+  const rb=el('div','matRibbon '+(G.over.reason==='mate'?'mate':G.over.reason==='stale'?'stale':'resign'));
+  rb.textContent=G.over.reason==='mate'?'♚ МАТ':G.over.reason==='stale'?'ПАТ':'СДАЧА';
+  chBoard.appendChild(rb);
+ }else if(chkSq.length){
+  const rb=el('div','matRibbon check');rb.textContent='⚠ ШАХ';chBoard.appendChild(rb);
+ }
+ if(CH.hint){
+  const dF=CH.flip?63-CH.hint.from:CH.hint.from,dT=CH.flip?63-CH.hint.to:CH.hint.to;
+  const x1=(dF%8+.5)*100,y1=(Math.floor(dF/8)+.5)*100,x2=(dT%8+.5)*100,y2=(Math.floor(dT/8)+.5)*100;
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox','0 0 800 800');svg.setAttribute('class','hintArrow');
+  svg.innerHTML='<defs><marker id="hArrow" markerWidth="5" markerHeight="5" refX="3.2" refY="2.5" orient="auto"><path d="M0 0L5 2.5L0 5z" fill="#ffd23d"/></marker></defs><line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="#ffd23d" stroke-width="14" stroke-linecap="round" opacity=".8" marker-end="url(#hArrow)"/>';
+  chBoard.appendChild(svg);
+ }
 }
 function chRenderPlayers(){
  const G=CH.G;if(!G)return;
@@ -1441,7 +1500,7 @@ function chRenderSide(){
  }
  if(CH.mode&&G&&!G.over&&(CH.mode==='bot'||(CH.players.w&&CH.players.b))){
   const rs=el('button','chBtn warn');rs.type='button';rs.textContent='Сдаться';
-  rs.onclick=()=>{if(!confirm('Сдать партию?'))return;if(CH.mode==='online'&&CH.room)wsSend({t:'chess',a:'resign',room:CH.room});else{G.over={winner:'b',reason:'resign'};chRenderAll();chFinish()}};
+  rs.onclick=()=>{if(!confirm('Сдать партию?'))return;if(CH.mode==='online'&&CH.room)wsSend({t:'chess',a:'resign',room:CH.room});else{G.over={winner:chMySide()==='w'?'b':'w',reason:'resign'};chRenderAll();chFinish()}};
   btns.appendChild(rs);
  }
  if(btns.children.length)st.appendChild(btns);
@@ -1454,6 +1513,20 @@ function chRenderSide(){
   list.scrollTop=list.scrollHeight;
  }
 }
+function chAiHint(){
+ const G=CH.G;
+ if(!G||!CH.mode){toast('Сначала начни партию','warn');return}
+ if(G.over){toast('Партия окончена','warn');return}
+ if(CH.botBusy){toast('Подожди ход бота','warn');return}
+ const m=chBestMove(G,2,0);
+ if(!m){toast('Ходов нет','warn');return}
+ CH.hint={from:m.from,to:m.to};
+ const cap=G.b[m.to]||(m.ep?G.b[chIdx(chR(m.from),chF(m.to))]:null);
+ toast('ИИ: '+chSan(G,m,cap)+' · '+chSqName(m.from)+' → '+chSqName(m.to),'success');
+ chord([740,980],70);
+ chRenderAll();
+}
+chHintFab.onclick=chAiHint;
 function chAdmToggle(){if(chAdmPanel.hidden){chAdmRender();chAdmPanel.hidden=false}else{chAdmPanel.hidden=true}beep(700,700)}
 function chAdmRender(){
  chAdmPanel.innerHTML='';
@@ -1461,8 +1534,11 @@ function chAdmRender(){
  head.innerHTML='<span class="svgic">'+I.crown+'</span><b>Панель владельца</b>';
  const x=el('button','ibtn');x.type='button';x.title='Закрыть';x.innerHTML=I.x;x.onclick=()=>{chAdmPanel.hidden=true;beep(500,500)};head.appendChild(x);
  chAdmPanel.appendChild(head);
+ const ai=el('button','chTool full ai');ai.type='button';ai.innerHTML=I.bulb+'<span>Подсказка ИИ</span>';
+ ai.onclick=()=>{chAdmPanel.hidden=true;chAiHint()};
+ chAdmPanel.appendChild(ai);
  const tools=el('div','chTools');
- const mkTool=(id,ic,label)=>{const b=el('button','chTool'+(CH.adminTool===id?' on':''));b.type='button';b.innerHTML=I[ic]+'<span>'+label+'</span>';b.onclick=()=>{CH.adminTool=CH.adminTool===id?null:id;CH.freeFrom=-1;CH.sel=-1;CH.dots=[];chAdmPanel.hidden=true;chRenderAll();beep(760,760)};tools.appendChild(b)};
+ const mkTool=(id,ic,label)=>{const b=el('button','chTool'+(CH.adminTool===id?' on':''));b.type='button';b.innerHTML=I[ic]+'<span>'+label+'</span>';b.onclick=()=>{CH.adminTool=CH.adminTool===id?null:id;CH.freeFrom=-1;CH.sel=-1;CH.dots=[];CH.hint=null;chAdmPanel.hidden=true;chRenderAll();beep(760,760)};tools.appendChild(b)};
  mkTool('hide','eye','Спрятать / показать');
  mkTool('free','move','Ход без правил');
  mkTool('add','plus','Добавить фигуру');
@@ -1486,12 +1562,12 @@ function chAdmRender(){
  acts.appendChild(unhide);
  chAdmPanel.appendChild(acts);
  const hintTxt=el('div','chHint');
- const tips={hide:'Клик по фигуре — спрятать её от соперника (ты видишь пунктиром). Клик ещё раз — вернуть.',free:'Клик по любой фигуре (даже чужой), потом по клетке — переставить куда угодно. Ладья наискосок? Легко.',add:'Выбери фигуру и цвет, клик по клетке — поставить. Королей тоже можно, любых цветов.',del:'Клик по фигуре — убрать с доски.'};
- hintTxt.textContent=CH.adminTool?tips[CH.adminTool]+' Панель закрылась — кликни по доске. Esc или крестик закрывают её мгновенно.':'Выбери инструмент — панель сама свернётся, и можно кликать по доске. Правки помечают партию: награды за неё отключаются.';
+ const tips={hide:'Клик по фигуре — спрятать её от соперника (ты видишь пунктиром). Клик ещё раз — вернуть.',free:'Клик по любой фигуре (даже чужой), потом по клетке — переставить куда угодно. Подсветки клеток нет, только выбранная фигура.',add:'Выбери фигуру и цвет, клик по клетке — поставить. Королей тоже можно, любых цветов.',del:'Клик по фигуре — убрать с доски.'};
+ hintTxt.textContent=CH.adminTool?tips[CH.adminTool]+' Панель закрылась — кликни по доске. Esc или крестик закрывают её мгновенно.':'Подсказка ИИ — стрелка лучшего хода (движок на устройстве, без API). Выбери инструмент — панель сама свернётся. Правки помечают партию: награды за неё отключаются.';
  chAdmPanel.appendChild(hintTxt);
 }
 chAdmFab.onclick=chAdmToggle;
-function chRenderAll(){if(!GB.open||GB.screen!=='chess')return;chCoins.textContent=FISH.coins;chRenderBoard();chRenderPlayers();chRenderSide();chAdmFab.hidden=!S.admin;if(!S.admin)chAdmPanel.hidden=true;chAdmFab.classList.toggle('on',!!CH.adminTool);chSize()}
+function chRenderAll(){if(!GB.open||GB.screen!=='chess')return;chCoins.textContent=FISH.coins;chRenderBoard();chRenderPlayers();chRenderSide();const over=!!(CH.G&&CH.G.over);chAdmFab.hidden=!S.admin||over;chHintFab.hidden=!S.admin||over||!CH.mode;if(!S.admin||over)chAdmPanel.hidden=true;chAdmFab.classList.toggle('on',!!CH.adminTool);chSize()}
 function chInviteTo(handle,tries){
  if(!CH.room){if((tries||0)<8)setTimeout(()=>chInviteTo(handle,(tries||0)+1),400);return}
  wsSend({t:'chess',a:'invite',room:CH.room,to:String(handle).replace(/^@/,'')});
@@ -1507,15 +1583,16 @@ function chInviteOpen(){
 }
 chInviteClose.onclick=()=>chInviteM.hidden=true;
 chInviteM.addEventListener('click',e=>{if(e.target===chInviteM)chInviteM.hidden=true});
+const BC_REASONS=['Вы подозрительно хорошо играете.','Слишком неестественно: курсор двигается резко.','Внезапная проверка на робота.'];
 const BC_STEPS=[{q:'Докажи, что ты не бот: нажми на коня',ok:'🐴',opts:['🐟','🐴','🍕','🚗']},{q:'Хорошо. Теперь нажми на слона',ok:'🐘',opts:['🐔','⚽','🐘','🌵']},{q:'И последнее — где король?',ok:'👑',opts:['🎩','👑','🧢','⛑️']}];
-let BC={step:0,active:false};
-function chBotcheckShow(){BC={step:0,active:true};chBotcheck.hidden=false;chBotcheckRender();chord([650,880],80)}
+let BC={step:0,active:false,reason:''};
+function chBotcheckShow(reason){BC={step:0,active:true,reason:reason||BC_REASONS[Math.floor(Math.random()*BC_REASONS.length)]};chBotcheck.hidden=false;chBotcheckRender();chord([650,880],80)}
 function chBotcheckHide(){BC.active=false;chBotcheck.hidden=true}
 function chBotcheckRender(){
  if(BC.step>=BC_STEPS.length){chBcard.innerHTML='<div class="bh"><div class="bi2">'+I.shield+'</div><div><h3>Проверка пройдена</h3><small>HelmShield · античит</small></div></div><div class="bdone">Ты человек ✔ Возвращайся к партии</div>';setTimeout(chBotcheckHide,900);return}
  const st=BC_STEPS[BC.step];
  const opts=st.opts.slice().sort(()=>Math.random()-.5);
- chBcard.innerHTML='<div class="bh"><div class="bi2">'+I.robot+'</div><div><h3>Проверка от GameBot 🤖</h3><small>Шаг '+(BC.step+1)+' из '+BC_STEPS.length+' · античит-контроль</small></div></div><div class="bt2">'+st.q+'</div>';
+ chBcard.innerHTML='<div class="bh"><div class="bi2">'+I.robot+'</div><div><h3>Проверка от GameBot 🤖</h3><small>Шаг '+(BC.step+1)+' из '+BC_STEPS.length+' · античит-контроль</small></div></div><div class="breason">Причина: '+BC.reason+'</div><div class="bt2">'+st.q+'</div>';
  const row=el('div','bstep');
  for(const o of opts){const b=el('button');b.type='button';b.textContent=o;b.onclick=()=>{if(o===st.ok){BC.step++;beep(700,900);chBotcheckRender()}else{chBcard.classList.remove('shake');void chBcard.offsetWidth;chBcard.classList.add('shake');beep(280,180);toast('Мимо! Бот бы не ошибся… 🤨','warn')}};row.appendChild(b)}
  chBcard.appendChild(row);
@@ -1736,14 +1813,17 @@ case 'fish-sync':{if(FR&&d.room===FR.room){const old=FR.peers;FR.peers={};for(co
 case 'fish-state':{if(FR&&d.room===FR.room&&FR.peers[d.handle])FR.peers[d.handle].st=d.st;break}
 case 'fish-catch':{if(FR&&d.room===FR.room){const base=FISHES.find(x=>x.n===d.fish)||{n:d.fish,e:'🐟',r:d.rar||'common',w:[d.w,d.w],p:0};const f=Object.assign({},base,{kg:d.w});if(FR.peers[d.handle])FR.peers[d.handle].st='caught';showCatch(f,0,true,d.nick);beep(760,980);setTimeout(()=>{if(FR&&FR.peers[d.handle])FR.peers[d.handle].st='idle'},1800)}break}
 case 'fish-invite':{chord([650,880],80);notify('Рыбалка',d.fromNick+' зовёт на причал');toast(d.fromNick+' зовёт на рыбалку 🎣','info',[{label:'На причал!',primary:true,fn:()=>{wsSend({t:'fish',a:'accept',room:d.room});openGB();setTimeout(()=>startFish(d.room),250)}},{label:'Позже',fn:()=>wsSend({t:'fish',a:'decline',room:d.room})}],45000);break}
-case 'chess-room':{CH.room=d.room;CH.side=d.side||'w';CH.mode='online';CH.G=chNorm(d.st);CH.players=d.players||{w:null,b:null};chResetLocal();if(CH.G.last&&CH.G.last.san)CH.lastSan=CH.G.last.san;if(!GB.open)openGB();GB.screen='chess';gbOrient();chRenderAll();if(CH.players.w&&CH.players.b)toast('Соперник за доской — партия началась ♞','success');break}
-case 'chess-state':{if(CH.room&&d.room===CH.room){const prevN=CH.G?CH.G.n:0;CH.G=chNorm(d.st);CH.players=d.players||CH.players;CH.sel=-1;CH.dots=[];CH.freeFrom=-1;
- if((CH.G.n||0)<prevN){CH.moves=[];CH.lastSan=null;CH.rewarded=false;chOver.hidden=true}
- if(CH.G.last&&CH.G.last.san&&CH.G.last.san!==CH.lastSan){CH.moves.push(CH.G.last.san);CH.lastSan=CH.G.last.san;CH.animSq=CH.G.last.to;beep(520,620);if(chInCheck(CH.G,CH.G.turn)&&!CH.G.over)chord([880,660],80)}
- chRenderAll();if(CH.G.over)chFinish()}break}
+case 'chess-room':{CH.room=d.room;CH.side=d.side||'w';CH.mode='online';CH.G=chNorm(d.st);CH.players=d.players||{w:null,b:null};chResetLocal();if(CH.G.last&&CH.G.last.san)CH.lastSan=CH.G.last.san;wsSend({t:'dir'});if(!GB.open)openGB();GB.screen='chess';gbOrient();chRenderAll();if(CH.players.w&&CH.players.b)toast('Соперник за доской — партия началась ♞','success');break}
+case 'chess-state':{if(CH.room&&d.room===CH.room){const prevN=CH.G?CH.G.n:0;CH.G=chNorm(d.st);CH.players=d.players||CH.players;CH.sel=-1;CH.dots=[];CH.freeFrom=-1;CH.hint=null;
+ if((CH.G.n||0)<prevN){CH.moves=[];CH.lastSan=null;CH.rewarded=false;CH.overShown=false;CH.lastCoins=0;chOver.hidden=true}
+ let moved=false;
+ if(CH.G.last&&CH.G.last.san&&CH.G.last.san!==CH.lastSan){CH.moves.push(CH.G.last.san);CH.lastSan=CH.G.last.san;CH.animSq=CH.G.last.to;moved=true;beep(520,620);if(chInCheck(CH.G,CH.G.turn)&&!CH.G.over)chord([880,660],80)}
+ chRenderAll();
+ if(moved)chMikaMaybe(CH.G.turn==='w'?'b':'w');
+ if(CH.G.over)chFinish()}break}
 case 'chess-left':{if(CH.room&&d.room===CH.room){toast('Соперник вышел из партии','warn');CH.players={w:null,b:null};chRenderAll()}break}
 case 'chess-invite':{chord([650,880],80);notify('Шахматы',d.fromNick+' зовёт на партию');toast(d.fromNick+' зовёт в шахматы ♞','info',[{label:'За доску!',primary:true,fn:()=>{wsSend({t:'chess',a:'accept',room:d.room});if(!GB.open)openGB();GB.screen='chess';gbOrient()}},{label:'Позже',fn:()=>wsSend({t:'chess',a:'decline',room:d.room})}],45000);break}
-case 'chess-botcheck':{if(!GB.open)openGB();GB.screen='chess';gbOrient();chBotcheckShow();break}
+case 'chess-botcheck':{if(!GB.open)openGB();GB.screen='chess';gbOrient();chBotcheckShow(BC_REASONS[Math.floor(Math.random()*BC_REASONS.length)]);break}
 case 'invite':{beep(650,880);notify('Приглашение',d.fromNick+' зовёт в «'+d.name+'»');showInvite(d);break}
 case 'invites':{(d.list||[]).slice(0,3).forEach((x,i)=>setTimeout(()=>showInvite(x),400+i*600));break}
 case 'ch-pending':{toast(d.nick+' хочет вступить в «'+d.name+'» — заявки в настройках','info');beep(650,880);break}
