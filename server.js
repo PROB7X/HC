@@ -1,4 +1,4 @@
-/* Helm7Caht v0.52 */
+/* Helm7Caht v0.54 */
 'use strict';
 const http=require('http'),fs=require('fs'),path=require('path'),nodeCrypto=require('crypto');
 const {WebSocketServer}=require('ws');
@@ -251,7 +251,6 @@ function tailPush(chat,frame){let a=state.dmTail[chat];if(!a){a=[];state.dmTail[
 function directory(){return Object.values(state.accounts).map(a=>Object.assign({handle:handleOf(a),nick:a.nick,username:a.username||'',avatar:a.avatar||'',desc:a.desc||'',tags:tagsFor(a),online:tokenWs.has(a.token),admin:(a.username||'').toLowerCase()===ADMIN_UN},styleOf(a)))}
 function youPayload(c,acc){return Object.assign({id:c.id,nick:acc.nick,username:acc.username||'',avatar:acc.avatar||'',desc:acc.desc||'',admin:c.admin,verified:!!state.verified[acc.token],framesOwned:acc.frames||[],nicksOwned:acc.nicks||[],tags:tagsFor(acc)},styleOf(acc))}
 
-/* ===== fishing rooms ===== */
 function fishMember(t){const a=accByToken(t);return a?Object.assign({handle:handleOf(a),nick:a.nick},styleOf(a)):{handle:t,nick:'?',frame:'fr_line',nickColor:'nc_default'}}
 function fishSync(room){const r=fishRooms.get(room);if(!r)return;const msg={t:'fish-sync',room,members:[...r.members].map(fishMember)};for(const t of r.members){const ws=tokenWs.get(t);if(ws)send(ws,msg)}}
 function fishLeave(t,room){
@@ -266,7 +265,7 @@ function drop(ws){const c=clients.get(ws);if(!c)return;clients.delete(ws);if(!c.
 
 const server=http.createServer((req,res)=>{const url=(req.url||'/').split('?')[0];
 if(url==='/'||url==='/index.html'){fs.readFile(INDEX,(err,data)=>{if(err){res.writeHead(500,{'Content-Type':'text/plain; charset=utf-8'});res.end('index.html не найден');return}res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});res.end(data)});return}
-if(url==='/healthz'){let q=0;for(const a of queue.values())q+=a.length;res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify({ok:true,v:'0.52',online:tokenWs.size,accounts:Object.keys(state.accounts).length,fishRooms:fishRooms.size,channels:Object.values(state.channels).filter(c=>kindOf(c)==='channel').length,groups:Object.values(state.channels).filter(c=>kindOf(c)==='group').length,dms:Object.keys(state.dms).length,queued:q,uptime:Math.round(process.uptime())}));return}
+if(url==='/healthz'){let q=0;for(const a of queue.values())q+=a.length;res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify({ok:true,v:'0.54',online:tokenWs.size,accounts:Object.keys(state.accounts).length,fishRooms:fishRooms.size,channels:Object.values(state.channels).filter(c=>kindOf(c)==='channel').length,groups:Object.values(state.channels).filter(c=>kindOf(c)==='group').length,dms:Object.keys(state.dms).length,queued:q,uptime:Math.round(process.uptime())}));return}
 if(url==='/favicon.ico'){res.writeHead(204);res.end();return}
 res.writeHead(404,{'Content-Type':'text/plain; charset=utf-8'});res.end('404')});
 
@@ -340,7 +339,20 @@ function blocked(chat){const r=restrAt(chat,c.token);if(r){send(ws,{t:'err',code
 
 if(d.t==='dir'){send(ws,{t:'dir',list:directory()});return}
 
-/* ===== fishing relay ===== */
+if(d.t==='style-buy'){
+ const kind=d.kind==='frame'?'frame':(d.kind==='nick'?'nick':null);
+ if(!kind){send(ws,{t:'cmd-err',text:'Неизвестный тип'});return}
+ const MAP=kind==='frame'?FRAME:NICK;
+ const it=MAP[d.id];
+ if(!it||!it.lock){send(ws,{t:'cmd-err',text:'Эта вещь не продаётся'});return}
+ const acc=accByToken(c.token);if(!acc)return;
+ const key=kind==='frame'?'frames':'nicks';
+ acc[key]=acc[key]||[];
+ if(!acc[key].includes(it.id)){acc[key].push(it.id);save();syncAll()}
+ send(ws,{t:'style-grant',kind,id:it.id,name:it.n,owned:acc[key],bought:true});
+ log('buy '+kind+' '+it.id+' by '+c.nick);
+ return}
+
 if(d.t==='fish'){
  const a=d.a;
  if(a==='open'){
@@ -679,7 +691,8 @@ const pr=state.dms[chat.slice(3)];
 if(!pr||!pr.tokens.includes(senderToken)){send(tokenWs.get(senderToken),{t:'err',code:'no-dm'});return}
 if(isMsg)tailPush(chat,base);
 const pt=peerOf(pr,senderToken),pw=tokenWs.get(pt);
-const peerBlocked=restrAt(chat,pt)&&restrAt(chat,pt).type==='ban';
+const pb=restrAt(chat,pt);
+const peerBlocked=pb&&pb.type==='ban';
 if(pw&&!peerBlocked){send(pw,Object.assign({},base,{dl:true}));send(tokenWs.get(senderToken),Object.assign({},base,{dl:true}))}
 else if(isMsg){let q=queue.get(pt);if(!q){q=[];queue.set(pt,q)}q.push(Object.assign({},base,{dl:true}));if(q.length>QCAP)q.shift();send(tokenWs.get(senderToken),Object.assign({},base,{dl:false}))}
 else send(tokenWs.get(senderToken),Object.assign({},base,{dl:true}));
@@ -712,6 +725,6 @@ if(a.tags.length!==before)changed=true;
 for(const[id,r]of fishRooms){for(const t of[...r.invited]){if(!tokenWs.has(t))r.invited.delete(t)}if(!r.members.size)fishRooms.delete(id)}
 if(changed){save();syncAll()}
 },5000);
-server.listen(PORT,()=>log('Helm7Caht v0.52 → http://0.0.0.0:'+PORT));
+server.listen(PORT,()=>log('Helm7Caht v0.54 → http://0.0.0.0:'+PORT));
 function shutdown(){clearInterval(hb);clearInterval(rex);for(const p of leaves.values())clearTimeout(p.timer);for(const r of reqs.values())clearTimeout(r.timer);saveNow();for(const ws of clients.keys()){try{ws.close(1001,'shutdown')}catch(e){}}server.close(()=>process.exit(0));setTimeout(()=>process.exit(0),1500)}
 process.on('SIGINT',shutdown);process.on('SIGTERM',shutdown);
